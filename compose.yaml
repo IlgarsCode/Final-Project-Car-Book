@@ -1,0 +1,9 @@
+services:
+  postgres:
+    image: 'postgres:latest'
+    environment:
+      - 'POSTGRES_DB=carbook'
+      - 'POSTGRES_PASSWORD=${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD}'
+      - 'POSTGRES_USER=myuser'
+    ports:
+      - '60501:5432'
