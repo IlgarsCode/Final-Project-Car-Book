@@ -88,56 +88,6 @@ public class CarReviewServiceImpl implements CarReviewService {
                 .map(this::toDto);
     }
 
-    @Override
-    public long countActiveByCarSlug(String carSlug) {
-        var car = carRepository.findBySlugAndIsActiveTrue(carSlug)
-                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Car tapılmadı"));
-
-        return carReviewRepository.countByCar_IdAndIsActiveTrue(car.getId());
-    }
-
-    @Override
-    public CarReviewStatsDto getStatsByCarSlug(String carSlug) {
-
-        var car = carRepository.findBySlugAndIsActiveTrue(carSlug)
-                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Car tapılmadı"));
-
-        Long carId = car.getId();
-
-        long total = carReviewRepository.countByCar_IdAndIsActiveTrue(carId);
-
-        long c5 = carReviewRepository.countByCar_IdAndRatingAndIsActiveTrue(carId, 5);
-        long c4 = carReviewRepository.countByCar_IdAndRatingAndIsActiveTrue(carId, 4);
-        long c3 = carReviewRepository.countByCar_IdAndRatingAndIsActiveTrue(carId, 3);
-        long c2 = carReviewRepository.countByCar_IdAndRatingAndIsActiveTrue(carId, 2);
-        long c1 = carReviewRepository.countByCar_IdAndRatingAndIsActiveTrue(carId, 1);
-
-        CarReviewStatsDto dto = new CarReviewStatsDto();
-        dto.setTotal(total);
-
-        dto.setCount5(c5);
-        dto.setCount4(c4);
-        dto.setCount3(c3);
-        dto.setCount2(c2);
-        dto.setCount1(c1);
-
-        if (total > 0) {
-            dto.setPercent5((int) (c5 * 100 / total));
-            dto.setPercent4((int) (c4 * 100 / total));
-            dto.setPercent3((int) (c3 * 100 / total));
-            dto.setPercent2((int) (c2 * 100 / total));
-            dto.setPercent1((int) (c1 * 100 / total));
-        } else {
-            dto.setPercent5(0);
-            dto.setPercent4(0);
-            dto.setPercent3(0);
-            dto.setPercent2(0);
-            dto.setPercent1(0);
-        }
-
-        return dto;
-    }
-
     private CarReviewDto toDto(CarReview x) {
         CarReviewDto dto = new CarReviewDto();
         dto.setId(x.getId());

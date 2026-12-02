@@ -1,5 +1,6 @@
 package com.example.demo.repository;
 
+import org.springframework.data.jpa.repository.Modifying;
 import com.example.demo.model.BlogComment;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
@@ -40,4 +41,23 @@ public interface BlogCommentRepository extends JpaRepository<BlogComment, Long> 
                                   @Param("active") Boolean active,
                                   @Param("rootOnly") boolean rootOnly,
                                   Pageable pageable);
+
+    /** Deletes all comments and replies of a blog in one statement (self-references are checked at statement end). */
+    @Modifying
+    @Query("delete from BlogComment c where c.blog.id = :blogId")
+    int deleteAllByBlogId(@Param("blogId") Long blogId);
+
+    /** Active comment counts for several blogs in one query (blog lists). */
+    @Query("""
+        select c.blog.id as blogId, count(c) as cnt
+        from BlogComment c
+        where c.isActive = true and c.blog.id in :blogIds
+        group by c.blog.id
+    """)
+    List<BlogCountView> countActiveByBlogIds(@Param("blogIds") java.util.Collection<Long> blogIds);
+
+    interface BlogCountView {
+        Long getBlogId();
+        long getCnt();
+    }
 }

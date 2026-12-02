@@ -28,7 +28,7 @@
 
   <section class="hero-wrap hero-wrap-2 js-fullheight"
            th:if="${banner != null}"
-           th:style="'background-image: url(' + ${banner.photoUrl} + ');'">
+           th:style="'background-image: url(' + ${#strings.isEmpty(banner.photoUrl) ? '/images/bg_1.jpg' : banner.photoUrl} + ');'">
     <div class="overlay"></div>
     <div class="container">
       <div class="row no-gutters slider-text js-fullheight align-items-end justify-content-start">
@@ -63,7 +63,7 @@
 
             <a th:href="@{'/bloq/' + ${b.id}}"
                class="block-20 img"
-               th:style="'background-image: url(' + ${b.imageUrl} + ');'"></a>
+               th:style="'background-image: url(' + ${#strings.isEmpty(b.imageUrl) ? '/images/image_1.jpg' : b.imageUrl} + ');'"></a>
 
             <div class="text px-md-3 pt-4">
               <div class="meta mb-2">

@@ -5,8 +5,7 @@ import com.example.demo.model.*;
 import com.example.demo.repository.OrderRepository;
 import com.example.demo.repository.PaymentRepository;
 import com.example.demo.repository.UserRepository;
-import com.example.demo.services.CartService;
-import com.example.demo.services.EmailService;
+import com.example.demo.services.PaymentFinalizationService;
 import com.example.demo.services.PaymentService;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -26,8 +25,7 @@ public class PaymentServiceImpl implements PaymentService {
     private final PaymentRepository paymentRepository;
     private final OrderRepository orderRepository;
     private final UserRepository userRepository;
-    private final CartService cartService;
-    private final EmailService emailService;
+    private final PaymentFinalizationService paymentFinalizationService;
 
     @Override
     public Payment startPayment(String userEmail, Long orderId) {
@@ -103,56 +101,33 @@ public class PaymentServiceImpl implements PaymentService {
         return p;
     }
 
+    /**
+     * Not transactional on purpose:
+     * 1) ownership check + provider result are obtained WITHOUT an open transaction or any lock
+     *    (a real provider would be an HTTP call here);
+     * 2) the result is applied by {@link PaymentFinalizationService#finalizePayment} - a separate bean,
+     *    so the call goes through the Spring transactional proxy (no self-invocation).
+     */
     @Override
     public Payment pollAndMaybeFinalize(String userEmail, Long paymentId) {
         Payment p = getPaymentForUser(userEmail, paymentId);
 
         if (p.getStatus() != PaymentStatus.PROCESSING) return p;
 
+        PaymentStatus providerResult = queryProviderResult(p);
+        if (providerResult == PaymentStatus.PROCESSING) return p;
+
+        return paymentFinalizationService.finalizePayment(p.getId(), p.getOrder().getId(), providerResult);
+    }
+
+    /**
+     * Simulated provider ("FAKE"): the result is available 2 seconds after the payment was created;
+     * the test card 4000000000000002 (marked WILL_FAIL in confirmAndProcess) is declined.
+     * Must stay outside any transaction.
+     */
+    private PaymentStatus queryProviderResult(Payment p) {
         long seconds = Duration.between(p.getCreatedAt(), LocalDateTime.now()).getSeconds();
-        if (seconds < 2) return p;
-
-        boolean success = !"WILL_FAIL".equalsIgnoreCase(p.getFailureReason());
-
-        if (success) {
-            p.setStatus(PaymentStatus.SUCCEEDED);
-            p.setCompletedAt(LocalDateTime.now());
-            paymentRepository.save(p);
-
-            Order o = p.getOrder();
-            o.setStatus(OrderStatus.PAID);
-            orderRepository.save(o);
-
-            cartService.clearCart(userEmail);
-
-            try {
-                emailService.sendPaymentSucceeded(p);
-                emailService.notifyAdminNewPaidOrder(p);
-            } catch (Exception ex) {
-                log.error("❌ Mail trigger error (SUCCEEDED). paymentId={}, orderId={}", p.getId(), o.getId(), ex);
-            }
-
-            log.info("✅ Payment finalized SUCCEEDED. paymentId={}, orderId={}", p.getId(), o.getId());
-            return p;
-
-        } else {
-            p.setStatus(PaymentStatus.FAILED);
-            p.setFailureReason("Card declined");
-            p.setCompletedAt(LocalDateTime.now());
-            paymentRepository.save(p);
-
-            Order o = p.getOrder();
-            o.setStatus(OrderStatus.PAYMENT_FAILED);
-            orderRepository.save(o);
-
-            try {
-                emailService.sendPaymentFailed(p);
-            } catch (Exception ex) {
-                log.error("❌ Mail trigger error (FAILED). paymentId={}, orderId={}", p.getId(), o.getId(), ex);
-            }
-
-            log.info("✅ Payment finalized FAILED. paymentId={}, orderId={}", p.getId(), o.getId());
-            return p;
-        }
+        if (seconds < 2) return PaymentStatus.PROCESSING;
+        return "WILL_FAIL".equalsIgnoreCase(p.getFailureReason()) ? PaymentStatus.FAILED : PaymentStatus.SUCCEEDED;
     }
 }

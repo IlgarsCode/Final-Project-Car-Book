@@ -64,4 +64,8 @@ public interface PaymentRepository extends JpaRepository<Payment, Long> {
         java.sql.Date getDay();
         BigDecimal getTotal();
     }
+
+    boolean existsByOrder_IdAndStatus(Long orderId, PaymentStatus status);
+
+    void deleteByOrder_Id(Long orderId);
 }

@@ -2,10 +2,12 @@ package com.example.demo.repository;
 
 import com.example.demo.model.Order;
 import com.example.demo.model.OrderStatus;
+import jakarta.persistence.LockModeType;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.EntityGraph;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.JpaSpecificationExecutor;
+import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
@@ -19,6 +21,14 @@ public interface OrderRepository extends JpaRepository<Order, Long>, JpaSpecific
     List<Order> findAllByUser_IdOrderByCreatedAtDesc(Long userId);
 
     Optional<Order> findByIdAndUser_Id(Long id, Long userId);
+
+    /**
+     * Order row lock (PostgreSQL: FOR NO KEY UPDATE), held until the surrounding transaction ends.
+     * Shared by admin status updates and payment finalization so that they serialize on the same row.
+     */
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("select o from Order o where o.id = :id")
+    Optional<Order> findByIdForUpdate(@Param("id") Long id);
 
     @EntityGraph(attributePaths = {"user", "items", "items.car"})
     Optional<Order> findWithItemsById(Long id);
@@ -43,6 +53,25 @@ public interface OrderRepository extends JpaRepository<Order, Long>, JpaSpecific
             @Param("pickupDate") LocalDate pickupDate,
             @Param("dropoffDate") LocalDate dropoffDate,
             @Param("statuses") List<OrderStatus> statuses
+    );
+
+    /** Same as {@link #findBusyCarIdsInRange} but ignores one order (used when re-activating that order). */
+    @Query("""
+        select distinct oi.car.id
+        from OrderItem oi
+        join oi.order o
+        where oi.car.id in :carIds
+          and o.id <> :excludeOrderId
+          and o.status in :statuses
+          and o.pickupDate <= :dropoffDate
+          and o.dropoffDate >= :pickupDate
+    """)
+    List<Long> findBusyCarIdsInRangeExcludingOrder(
+            @Param("carIds") List<Long> carIds,
+            @Param("pickupDate") LocalDate pickupDate,
+            @Param("dropoffDate") LocalDate dropoffDate,
+            @Param("statuses") List<OrderStatus> statuses,
+            @Param("excludeOrderId") Long excludeOrderId
     );
 
     long countByStatus(OrderStatus status);

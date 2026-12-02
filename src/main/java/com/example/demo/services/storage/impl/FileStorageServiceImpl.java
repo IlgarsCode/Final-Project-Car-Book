@@ -42,6 +42,16 @@ public class FileStorageServiceImpl implements FileStorageService {
         return storeImage(file, "avatars", "/uploads/avatars/", MAX_AVATAR_BYTES, "Avatar saxlanılmadı");
     }
 
+    @Override
+    public String storeBannerImage(MultipartFile file) {
+        return storeImage(file, "banners", "/uploads/banners/", MAX_IMAGE_BYTES, "Banner şəkli saxlanılmadı");
+    }
+
+    @Override
+    public String storeAboutImage(MultipartFile file) {
+        return storeImage(file, "about", "/uploads/about/", MAX_IMAGE_BYTES, "About şəkli saxlanılmadı");
+    }
+
     private String storeImage(MultipartFile file,
                               String folderName,
                               String publicPrefix,

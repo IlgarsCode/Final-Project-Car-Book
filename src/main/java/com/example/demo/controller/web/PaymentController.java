@@ -1,6 +1,7 @@
 package com.example.demo.controller.web;
 
 import com.example.demo.dto.payment.PaymentConfirmDto;
+import com.example.demo.model.Payment;
 import com.example.demo.model.PaymentStatus;
 import com.example.demo.services.PaymentService;
 import jakarta.validation.Valid;
@@ -11,6 +12,9 @@ import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
 import org.springframework.validation.BindingResult;
 import org.springframework.web.bind.annotation.*;
+import org.springframework.http.HttpStatus;
+import org.springframework.web.server.ResponseStatusException;
+import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 
 import java.util.Map;
 
@@ -23,9 +27,21 @@ public class PaymentController {
 
     @GetMapping("/baslat/{orderId}")
     public String baslat(@AuthenticationPrincipal UserDetails user,
-                         @PathVariable Long orderId) {
+                         @PathVariable Long orderId,
+                         RedirectAttributes redirectAttributes) {
 
-        var payment = paymentService.startPayment(user.getUsername(), orderId);
+        Payment payment;
+        try {
+            payment = paymentService.startPayment(user.getUsername(), orderId);
+        } catch (ResponseStatusException ex) {
+            // e.g. an old "pay now" email link for an order that is already paid, canceled or not found:
+            // explain it on the orders page instead of showing the generic error page.
+            if (ex.getStatusCode() == HttpStatus.BAD_REQUEST || ex.getStatusCode() == HttpStatus.NOT_FOUND) {
+                redirectAttributes.addFlashAttribute("paymentError", ex.getReason());
+                return "redirect:/sifarislerim";
+            }
+            throw ex;
+        }
         return "redirect:/odenis/kassa/" + payment.getId();
     }
 

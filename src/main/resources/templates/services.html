@@ -12,7 +12,7 @@
 
     <section class="hero-wrap hero-wrap-2 js-fullheight"
              th:if="${banner != null}"
-             th:style="|background-image: url('${banner.photoUrl}');|">
+             th:style="|background-image: url('${#strings.isEmpty(banner.photoUrl) ? '/images/bg_1.jpg' : banner.photoUrl}');|">
 
         <div class="overlay"></div>
 

@@ -1,6 +1,8 @@
 package com.example.demo.controller.dashboard;
 
 import com.example.demo.dto.order.OrderAdminFilterDto;
+import com.example.demo.exception.CarUnavailableException;
+import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 import com.example.demo.model.OrderStatus;
 import com.example.demo.repository.PaymentRepository;
 import com.example.demo.services.admin.OrderAdminService;
@@ -8,6 +10,7 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
 import org.springframework.web.bind.annotation.*;
+import org.springframework.web.server.ResponseStatusException;
 
 @Controller
 @RequiredArgsConstructor
@@ -47,14 +50,23 @@ public class DashboardOrderController {
 
     @PostMapping("/{id}/status")
     public String updateStatus(@PathVariable Long id,
-                               @RequestParam OrderStatus status) {
-        orderAdminService.updateStatus(id, status);
+                               @RequestParam OrderStatus status,
+                               RedirectAttributes redirectAttributes) {
+        try {
+            orderAdminService.updateStatus(id, status);
+        } catch (CarUnavailableException ex) {
+            redirectAttributes.addFlashAttribute("statusError", ex.getReason());
+        }
         return "redirect:/dashboard/orders/" + id;
     }
 
     @PostMapping("/{id}/delete")
-    public String hardDelete(@PathVariable Long id) {
-        orderAdminService.hardDelete(id);
+    public String hardDelete(@PathVariable Long id, RedirectAttributes redirectAttributes) {
+        try {
+            orderAdminService.hardDelete(id);
+        } catch (ResponseStatusException ex) {   // e.g. still referenced by orders / has a successful payment
+            redirectAttributes.addFlashAttribute("deleteError", ex.getReason());
+        }
         return "redirect:/dashboard/orders";
     }
 }

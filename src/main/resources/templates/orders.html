@@ -32,6 +32,10 @@
     <section class="ftco-section">
         <div class="container">
 
+            <div th:if="${paymentError}" class="alert alert-warning" th:text="${paymentError}">
+                Bu sifariş üçün ödəniş mümkün deyil
+            </div>
+
             <div th:if="${orders == null or #lists.isEmpty(orders)}" class="alert alert-info">
                 Hələ sifariş yoxdur.
             </div>

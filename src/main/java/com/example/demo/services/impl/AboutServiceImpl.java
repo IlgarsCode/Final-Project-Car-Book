@@ -3,18 +3,13 @@ package com.example.demo.services.impl;
 import com.example.demo.dto.about.AboutUpdateDto;
 import com.example.demo.model.About;
 import com.example.demo.repository.AboutRepository;
+import com.example.demo.services.storage.FileStorageService;
 import com.example.demo.services.AboutService;
 import lombok.RequiredArgsConstructor;
-import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 import org.springframework.util.StringUtils;
 import org.springframework.web.multipart.MultipartFile;
 
-import java.nio.file.Files;
-import java.nio.file.Path;
-import java.nio.file.Paths;
-import java.util.Optional;
-import java.util.UUID;
 
 @Service
 @RequiredArgsConstructor
@@ -22,8 +17,7 @@ public class AboutServiceImpl implements AboutService {
 
     private final AboutRepository aboutRepository;
 
-    @Value("${app.upload.dir}")
-    private String uploadDir;
+    private final FileStorageService fileStorageService;
 
     @Override
     public About getAbout() {
@@ -60,7 +54,7 @@ public class AboutServiceImpl implements AboutService {
         about.setSectionTitle(dto.getSectionTitle());
         about.setDescription(dto.getDescription());
 
-        String savedImage = saveAboutPhoto(image);
+        String savedImage = fileStorageService.storeAboutImage(image);
         if (savedImage != null) {
             about.setImageUrl(savedImage);
         } else {
@@ -74,27 +68,4 @@ public class AboutServiceImpl implements AboutService {
         aboutRepository.save(about);
     }
 
-    private String saveAboutPhoto(MultipartFile file) {
-        if (file == null || file.isEmpty()) return null;
-
-        try {
-            String ext = Optional.ofNullable(file.getOriginalFilename())
-                    .filter(n -> n.contains("."))
-                    .map(n -> n.substring(n.lastIndexOf(".")))
-                    .orElse("");
-
-            String filename = UUID.randomUUID() + ext;
-
-            Path dir = Paths.get(uploadDir, "about");
-            Files.createDirectories(dir);
-
-            Path target = dir.resolve(filename);
-            file.transferTo(target.toFile());
-
-            return "/uploads/about/" + filename;
-
-        } catch (Exception e) {
-            throw new RuntimeException("About şəkil upload xətası: " + e.getMessage(), e);
-        }
-    }
 }

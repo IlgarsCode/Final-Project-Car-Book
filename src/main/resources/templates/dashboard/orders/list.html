@@ -7,6 +7,7 @@
 </head>
 <body>
 <div layout:fragment="content">
+    <div class="alert alert-danger" th:if="${deleteError}" th:text="${deleteError}">Silinmədi</div>
 
   <h1 class="h3 mb-3 text-gray-800">Sifarişlər</h1>
 

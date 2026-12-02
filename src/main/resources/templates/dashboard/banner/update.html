@@ -38,6 +38,8 @@
                     <div class="card-body">
 
                         <form th:action="@{/dashboard/banner/update}" th:object="${banner}" method="post" enctype="multipart/form-data">
+                            <div class="alert alert-danger" th:if="${#fields.hasGlobalErrors()}"
+                                 th:each="e : ${#fields.globalErrors()}" th:text="${e}"></div>
                             <input type="hidden" th:field="*{id}">
 
                             <div class="form-group">

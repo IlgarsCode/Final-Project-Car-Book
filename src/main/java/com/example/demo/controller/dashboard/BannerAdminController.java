@@ -35,7 +35,12 @@ public class BannerAdminController {
                          @RequestParam(name = "photo", required = false) MultipartFile photo) {
         if (br.hasErrors()) return "dashboard/banner/create";
 
-        bannerService.create(dto, photo);
+        try {
+            bannerService.create(dto, photo);
+        } catch (IllegalArgumentException ex) {   // wrong file type / too large
+            br.reject("banner.photo", ex.getMessage());
+            return "dashboard/banner/create";
+        }
         return "redirect:/dashboard/banner";
     }
 
@@ -51,7 +56,12 @@ public class BannerAdminController {
                          @RequestParam(name = "photo", required = false) MultipartFile photo) {
         if (br.hasErrors()) return "dashboard/banner/update";
 
-        bannerService.update(dto, photo);
+        try {
+            bannerService.update(dto, photo);
+        } catch (IllegalArgumentException ex) {   // wrong file type / too large
+            br.reject("banner.photo", ex.getMessage());
+            return "dashboard/banner/update";
+        }
         return "redirect:/dashboard/banner";
     }
 

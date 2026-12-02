@@ -34,14 +34,14 @@ public class CartServiceImpl implements CartService {
         var user = userRepository.findByEmailIgnoreCase(email)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.UNAUTHORIZED, "User tapılmadı"));
 
+        var existing = cartRepository.findByUser_Id(user.getId());
+        if (existing.isPresent()) return existing.get();
+
+        // Atomic create-if-absent: when two first requests of the same user race, the second insert waits for
+        // the first and then does nothing (no unique-constraint error); the select below then sees the cart.
+        cartRepository.insertIfAbsent(user.getId(), LocalDateTime.now());
         return cartRepository.findByUser_Id(user.getId())
-                .orElseGet(() -> {
-                    Cart c = new Cart();
-                    c.setUser(user);
-                    c.setCreatedAt(LocalDateTime.now());
-                    c.setUpdatedAt(LocalDateTime.now());
-                    return cartRepository.save(c);
-                });
+                .orElseThrow(() -> new IllegalStateException("Cart could not be created for user " + user.getId()));
     }
 
     @Override
@@ -51,7 +51,8 @@ public class CartServiceImpl implements CartService {
     }
 
     @Override
-    @Transactional
+    @org.springframework.transaction.annotation.Transactional(
+            isolation = org.springframework.transaction.annotation.Isolation.READ_COMMITTED)
     public void addToCart(String email, Long carId, PricingRateType rateType, Integer unitCount) {
 
         if (carId == null) {
@@ -63,6 +64,9 @@ public class CartServiceImpl implements CartService {
         if (unitCount == null || unitCount < 1) unitCount = 1;
 
         var cart = getOrCreateCartForUser(email);
+        // Serialize this user's cart modifications (double click / two tabs). Without the lock two requests
+        // both miss the existing item below and both insert it -> unique (cart, car, rate_type) violation.
+        cartRepository.findByIdForUpdate(cart.getId());
 
         var car = carRepository.findById(carId)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Car tapılmadı"));

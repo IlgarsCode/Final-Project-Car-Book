@@ -13,6 +13,8 @@
     <a class="btn btn-secondary" th:href="@{/dashboard/orders}">Geri</a>
   </div>
 
+  <div class="alert alert-danger" th:if="${statusError}" th:text="${statusError}">Status dəyişdirilmədi</div>
+
   <div class="card shadow mb-3">
     <div class="card-body">
       <div><b>Sifariş ID:</b> <span th:text="${order.id}">1</span></div>

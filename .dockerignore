@@ -1,0 +1,7 @@
+target/
+uploads/
+.git/
+.idea/
+.vscode/
+.mvn/
+*.iml

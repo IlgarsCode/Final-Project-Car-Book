@@ -32,6 +32,7 @@ public class RegisterOtpServiceImpl implements RegisterOtpService {
 
     private static final int OTP_TTL_MINUTES = 10;
     private static final int MAX_ATTEMPTS = 5;
+    private static final int RESEND_COOLDOWN_SECONDS = 60;
 
     private final SecureRandom random = new SecureRandom();
 
@@ -65,6 +66,11 @@ public class RegisterOtpServiceImpl implements RegisterOtpService {
         LocalDateTime expiresAt = LocalDateTime.now().plusMinutes(OTP_TTL_MINUTES);
 
         RegisterOtp record = registerOtpRepository.findByEmailIgnoreCase(email).orElse(null);
+        if (record != null && record.getCreatedAt() != null
+                && record.getCreatedAt().isAfter(LocalDateTime.now().minusSeconds(RESEND_COOLDOWN_SECONDS))) {
+            throw new ResponseStatusException(HttpStatus.TOO_MANY_REQUESTS,
+                    "Kod artıq göndərilib. Yenisini istəmək üçün bir az gözləyin.");
+        }
 
         if (record == null) {
             record = new RegisterOtp();

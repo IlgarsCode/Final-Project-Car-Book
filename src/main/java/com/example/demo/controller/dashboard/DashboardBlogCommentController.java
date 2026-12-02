@@ -2,6 +2,7 @@ package com.example.demo.controller.dashboard;
 
 import com.example.demo.repository.BlogRepository;
 import com.example.demo.services.admin.BlogCommentAdminService;
+import com.example.demo.util.SafeRedirect;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
@@ -50,20 +51,20 @@ public class DashboardBlogCommentController {
     public String deactivate(@PathVariable Long id,
                              @RequestParam(name = "redirect", required = false, defaultValue = "/dashboard/blog-comment") String redirect) {
         blogCommentAdminService.setActive(id, false);
-        return "redirect:" + redirect;
+        return "redirect:" + SafeRedirect.localPathOr(redirect, "/dashboard/blog-comment");
     }
 
     @PostMapping("/activate/{id}")
     public String activate(@PathVariable Long id,
                            @RequestParam(name = "redirect", required = false, defaultValue = "/dashboard/blog-comment") String redirect) {
         blogCommentAdminService.setActive(id, true);
-        return "redirect:" + redirect;
+        return "redirect:" + SafeRedirect.localPathOr(redirect, "/dashboard/blog-comment");
     }
 
     @PostMapping("/hard-delete/{id}")
     public String hardDelete(@PathVariable Long id,
                              @RequestParam(name = "redirect", required = false, defaultValue = "/dashboard/blog-comment") String redirect) {
         blogCommentAdminService.hardDelete(id);
-        return "redirect:" + redirect;
+        return "redirect:" + SafeRedirect.localPathOr(redirect, "/dashboard/blog-comment");
     }
 }

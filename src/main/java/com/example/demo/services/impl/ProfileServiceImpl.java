@@ -4,6 +4,7 @@ import com.example.demo.dto.profile.PasswordChangeDto;
 import com.example.demo.dto.profile.ProfileUpdateDto;
 import com.example.demo.model.User;
 import com.example.demo.repository.UserRepository;
+import com.example.demo.services.EmailService;
 import com.example.demo.services.ProfileService;
 import com.example.demo.services.storage.FileStorageService;
 import lombok.RequiredArgsConstructor;
@@ -20,6 +21,7 @@ public class ProfileServiceImpl implements ProfileService {
     private final UserRepository userRepository;
     private final PasswordEncoder passwordEncoder;
     private final FileStorageService fileStorageService;
+    private final EmailService emailService;
 
     @Override
     public User getMe(String email) {
@@ -42,11 +44,25 @@ public class ProfileServiceImpl implements ProfileService {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Bu email artıq istifadə olunur");
         }
 
+        // Changing the login email is security-sensitive (it enables "forgot password" on the new address):
+        // require the current password, and notify the old address afterwards.
+        String oldEmail = user.getEmail();
+        boolean emailChanges = !newEmail.equalsIgnoreCase(oldEmail);
+        if (emailChanges && (dto.getCurrentPassword() == null
+                || !passwordEncoder.matches(dto.getCurrentPassword(), user.getPasswordHash()))) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
+                    "E-poçtu dəyişmək üçün cari şifrəni düzgün daxil edin");
+        }
+
         user.setEmail(newEmail);
         user.setFullName(newName);
         user.setPhone((newPhone != null && newPhone.isBlank()) ? null : newPhone);
         user.setBio((newBio != null && newBio.isBlank()) ? null : newBio);
         userRepository.save(user);
+
+        if (emailChanges) {
+            emailService.sendEmailChangedNotice(oldEmail, newEmail);
+        }
     }
 
     @Override

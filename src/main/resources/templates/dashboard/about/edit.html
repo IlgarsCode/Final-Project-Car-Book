@@ -8,6 +8,7 @@
 
     <h3 class="mb-4">Haqqında - Redaktə</h3>
 
+    <div class="alert alert-danger" th:if="${uploadError}" th:text="${uploadError}"></div>
     <form th:action="@{/dashboard/about}" method="post" enctype="multipart/form-data">
 
         <div class="form-group mb-3">

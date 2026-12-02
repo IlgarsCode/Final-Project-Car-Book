@@ -5,13 +5,31 @@ import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.*;
 import org.springframework.data.repository.query.Param;
+import org.springframework.transaction.annotation.Transactional;
 
 import java.util.List;
 
 public interface BlogRepository extends JpaRepository<Blog, Long> {
 
     Page<Blog> findAllByIsActiveTrueOrderByCreatedAtDesc(Pageable pageable);
-    Page<Blog> findAllByAuthorOrderByCreatedAtDesc(String author, Pageable pageable);
+    /** Blogs of one user, by the stable user id (the stored author email is not updated on email change). */
+    Page<Blog> findAllByAuthorIdOrderByCreatedAtDesc(Long authorId, Pageable pageable);
+
+    /**
+     * One-off data fix for legacy rows created without authorId: assigns the id of the user whose email
+     * matches the stored author email. Rows with no match or an ambiguous match are left untouched.
+     * Idempotent (only touches rows where authorId is null).
+     */
+    @Modifying
+    @Transactional
+    @Query("""
+        update Blog b
+        set b.authorId = (select min(u.id) from User u where lower(u.email) = lower(b.author))
+        where b.authorId is null
+          and b.author is not null
+          and (select count(u2) from User u2 where lower(u2.email) = lower(b.author)) = 1
+    """)
+    int assignMissingAuthorIds();
 
     @Query("""
         select b

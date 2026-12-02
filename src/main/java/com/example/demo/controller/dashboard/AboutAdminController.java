@@ -7,6 +7,7 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
 import org.springframework.web.bind.annotation.*;
+import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 import org.springframework.web.multipart.MultipartFile;
 
 @Controller
@@ -34,9 +35,14 @@ public class AboutAdminController {
     @PostMapping
     public String update(
             @ModelAttribute("dto") AboutUpdateDto dto,
-            @RequestParam(value = "image", required = false) MultipartFile image
+            @RequestParam(value = "image", required = false) MultipartFile image,
+            RedirectAttributes redirectAttributes
     ) {
-        aboutService.update(dto, image);
+        try {
+            aboutService.update(dto, image);
+        } catch (IllegalArgumentException ex) {   // wrong file type / too large
+            redirectAttributes.addFlashAttribute("uploadError", ex.getMessage());
+        }
         return "redirect:/dashboard/about";
     }
 }

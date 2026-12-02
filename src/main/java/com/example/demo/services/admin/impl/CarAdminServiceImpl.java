@@ -12,6 +12,7 @@ import com.example.demo.services.admin.CarAdminService;
 import com.example.demo.services.storage.FileStorageService;
 import com.example.demo.util.SlugUtil;
 import jakarta.transaction.Transactional;
+import com.example.demo.util.AfterCommit;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
@@ -30,6 +31,8 @@ public class CarAdminServiceImpl implements CarAdminService {
     private final CarReviewRepository carReviewRepository;
     private final CarCategoryRepository carCategoryRepository;
     private final FileStorageService fileStorageService;
+    private final com.example.demo.repository.OrderItemRepository orderItemRepository;
+    private final com.example.demo.repository.CartItemRepository cartItemRepository;
     private final com.example.demo.repository.CarSegmentRepository carSegmentRepository;
 
     @Override
@@ -170,9 +173,17 @@ public class CarAdminServiceImpl implements CarAdminService {
     public void hardDelete(Long id) {
         Car car = getById(id);
 
-        fileStorageService.deleteIfExists(car.getImageUrl());
-
-        carRepository.deleteById(id);
+        // Orders keep a reference to the car (rental history): such a car can only be deactivated.
+        if (orderItemRepository.existsByCar_Id(id)) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT,
+                    "Bu avtomobil sifarişlərdə istifadə olunub. Silmək əvəzinə deaktiv edin.");
+        }
+        carReviewRepository.deleteByCar_Id(id);
+        carPricingRepository.deleteByCar_Id(id);
+        cartItemRepository.deleteByCar_Id(id);
+        String image = car.getImageUrl();
+        carRepository.delete(car);
+        AfterCommit.run(() -> fileStorageService.deleteIfExists(image));
 
     }
 }
