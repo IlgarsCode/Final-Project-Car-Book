@@ -7,6 +7,8 @@ public interface FileStorageService {
     String storeBlogImage(MultipartFile file);
 
     String storeUserAvatar(MultipartFile file);
+    String storeBannerImage(MultipartFile file);
+    String storeAboutImage(MultipartFile file);
 
     void deleteIfExists(String relativePath);
 }

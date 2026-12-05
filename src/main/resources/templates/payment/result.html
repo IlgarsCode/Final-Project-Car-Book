@@ -17,8 +17,12 @@
                 ✅ Ödəniş uğurlu oldu.
             </div>
 
-            <div class="alert alert-danger" th:if="${success == false}">
+            <div class="alert alert-danger" th:if="${success == false and payment.status.name() != 'CANCELED'}">
                 ❌ Ödəniş uğursuz oldu.
+            </div>
+
+            <div class="alert alert-warning" th:if="${payment.status.name() == 'CANCELED'}">
+                ⚠️ Ödəniş ləğv edildi: sifarişin statusu artıq ödəniş qəbul etmir.
             </div>
 
             <div class="mb-3">

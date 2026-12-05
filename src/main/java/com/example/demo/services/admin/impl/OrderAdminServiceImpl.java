@@ -6,9 +6,14 @@ import com.example.demo.model.OrderStatus;
 import com.example.demo.model.User;
 import com.example.demo.repository.OrderItemRepository;
 import com.example.demo.repository.OrderRepository;
+import com.example.demo.repository.PaymentRepository;
+import com.example.demo.model.PaymentStatus;
+import com.example.demo.services.AvailabilityService;
 import com.example.demo.services.EmailService;
 import com.example.demo.services.admin.OrderAdminService;
-import jakarta.transaction.Transactional;
+import com.example.demo.util.AfterCommit;
+import org.springframework.transaction.annotation.Isolation;
+import org.springframework.transaction.annotation.Transactional;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.*;
 import org.springframework.data.jpa.domain.Specification;
@@ -31,6 +36,8 @@ public class OrderAdminServiceImpl implements OrderAdminService {
     private final OrderItemRepository orderItemRepository;
 
     private final EmailService emailService;
+    private final AvailabilityService availabilityService;
+    private final PaymentRepository paymentRepository;
 
     @Override
     public Page<OrderDashboardDto> getPage(OrderAdminFilterDto filter, int page, int size) {
@@ -127,21 +134,33 @@ public class OrderAdminServiceImpl implements OrderAdminService {
     }
 
     @Override
-    @Transactional
+    @Transactional(isolation = Isolation.READ_COMMITTED)
     public void updateStatus(Long orderId, OrderStatus status) {
         if (status == null) throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Status boş ola bilməz");
 
-        Order o = orderRepository.findById(orderId)
+        // Same order-row lock as payment finalization: the two serialize, and whichever commits first wins.
+        // Lock order: order row first, then (on re-activation) car rows. Checkout never locks order rows.
+        Order o = orderRepository.findByIdForUpdate(orderId)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Order tapılmadı"));
 
         OrderStatus old = o.getStatus();
 
         if (old == status) return;
 
+        // Re-activating an order (CANCELED/COMPLETED -> a car-blocking status) creates a new reservation,
+        // so it goes through the same lock + overlap re-check as checkout.
+        boolean reactivates = (old == null || !old.blocksCar()) && status.blocksCar();
+        if (reactivates) {
+            List<Long> carIds = o.getItems().stream()
+                    .map(oi -> oi.getCar().getId())
+                    .toList();
+            availabilityService.lockCarsAndAssertAvailable(carIds, o.getPickupDate(), o.getDropoffDate(), o.getId());
+        }
+
         o.setStatus(status);
         orderRepository.save(o);
 
-        emailService.sendOrderStatusChanged(o, old);
+        AfterCommit.run(() -> emailService.sendOrderStatusChanged(o, old));
     }
 
     @Override
@@ -150,6 +169,12 @@ public class OrderAdminServiceImpl implements OrderAdminService {
         if (!orderRepository.existsById(orderId)) {
             throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Order tapılmadı");
         }
+        // A successful payment is a financial record: such an order is canceled, not deleted.
+        if (paymentRepository.existsByOrder_IdAndStatus(orderId, PaymentStatus.SUCCEEDED)) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT,
+                    "Uğurlu ödənişi olan sifariş silinə bilməz. Statusunu CANCELED edin.");
+        }
+        paymentRepository.deleteByOrder_Id(orderId);   // failed / abandoned payment attempts
         orderRepository.deleteById(orderId);
     }
 

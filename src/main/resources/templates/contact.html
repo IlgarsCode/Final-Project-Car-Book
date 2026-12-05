@@ -19,7 +19,7 @@
     <!-- ===== HERO / BANNER ===== -->
     <section class="hero-wrap hero-wrap-2 js-fullheight"
              th:if="${banner != null}"
-             th:style="'background-image: url(' + ${banner.photoUrl} + ');'">
+             th:style="'background-image: url(' + ${#strings.isEmpty(banner.photoUrl) ? '/images/bg_1.jpg' : banner.photoUrl} + ');'">
 
         <div class="overlay"></div>
 
@@ -135,12 +135,16 @@
                           th:object="${contact}"
                           class="bg-light p-5 contact-form">
 
+                        <div class="alert alert-danger" th:if="${#fields.hasGlobalErrors()}"
+                             th:each="e : ${#fields.globalErrors()}" th:text="${e}"></div>
+
                         <div class="form-group">
                             <input type="text"
                                    th:field="*{name}"
                                    class="form-control"
                                    placeholder="Adınız"
                                    required>
+                            <small class="text-danger" th:if="${#fields.hasErrors('name')}" th:errors="*{name}"></small>
                         </div>
 
                         <div class="form-group">
@@ -149,6 +153,7 @@
                                    class="form-control"
                                    placeholder="E-poçt ünvanınız"
                                    required>
+                            <small class="text-danger" th:if="${#fields.hasErrors('email')}" th:errors="*{email}"></small>
                         </div>
 
                         <div class="form-group">
@@ -157,6 +162,7 @@
                                    class="form-control"
                                    placeholder="Mövzu"
                                    required>
+                            <small class="text-danger" th:if="${#fields.hasErrors('subject')}" th:errors="*{subject}"></small>
                         </div>
 
                         <div class="form-group">
@@ -165,6 +171,7 @@
                                       class="form-control"
                                       placeholder="Mesaj"
                                       required></textarea>
+                            <small class="text-danger" th:if="${#fields.hasErrors('message')}" th:errors="*{message}"></small>
                         </div>
 
                         <div class="form-group">

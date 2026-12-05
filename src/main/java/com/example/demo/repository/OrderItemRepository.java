@@ -39,4 +39,6 @@ public interface OrderItemRepository extends JpaRepository<OrderItem, Long> {
             @Param("pickupDate") LocalDate pickupDate,
             @Param("dropoffDate") LocalDate dropoffDate
     );
+
+    boolean existsByCar_Id(Long carId);
 }

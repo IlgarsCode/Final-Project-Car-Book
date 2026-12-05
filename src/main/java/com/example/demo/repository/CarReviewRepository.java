@@ -71,4 +71,18 @@ public interface CarReviewRepository extends JpaRepository<CarReview, Long> {
         Long getCarId();
         long getReviewCount();
     }
+
+    /** Rating distribution of one car in a single query (instead of one count query per star). */
+    @Query("""
+        select r.rating as rating, count(r) as cnt
+        from CarReview r
+        where r.car.id = :carId and r.isActive = true
+        group by r.rating
+    """)
+    List<RatingCountView> countActiveByRating(@Param("carId") Long carId);
+
+    interface RatingCountView {
+        Integer getRating();
+        long getCnt();
+    }
 }

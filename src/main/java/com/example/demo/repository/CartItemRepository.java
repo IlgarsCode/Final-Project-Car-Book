@@ -33,4 +33,6 @@ public interface CartItemRepository extends JpaRepository<CartItem, Long> {
         group by ci.cart.id
     """)
     List<CartCountView> countItemsByCartIds(@Param("cartIds") List<Long> cartIds);
+
+    void deleteByCar_Id(Long carId);
 }

@@ -4,8 +4,9 @@ import com.example.demo.dto.contact.ContactDto;
 import com.example.demo.model.*;
 import com.example.demo.services.EmailService;
 import jakarta.mail.internet.MimeMessage;
-import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.beans.factory.annotation.Qualifier;
+import java.util.concurrent.Executor;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.mail.SimpleMailMessage;
 import org.springframework.mail.javamail.JavaMailSender;
@@ -18,12 +19,21 @@ import java.nio.charset.StandardCharsets;
 import java.time.format.DateTimeFormatter;
 
 @Service
-@RequiredArgsConstructor
 @Slf4j
 public class EmailServiceImpl implements EmailService {
 
     private final JavaMailSender mailSender;
     private final SpringTemplateEngine templateEngine;
+    /** SMTP delivery runs here so that a slow/failing mail server never blocks or breaks a user request. */
+    private final Executor mailExecutor;
+
+    public EmailServiceImpl(JavaMailSender mailSender,
+                            SpringTemplateEngine templateEngine,
+                            @Qualifier("applicationTaskExecutor") Executor mailExecutor) {
+        this.mailSender = mailSender;
+        this.templateEngine = templateEngine;
+        this.mailExecutor = mailExecutor;
+    }
 
     @Value("${app.base-url:http://localhost:8080}")
     private String baseUrl;
@@ -65,11 +75,9 @@ public class EmailServiceImpl implements EmailService {
                             "Message:\n" + dto.getMessage()
             );
 
-            mailSender.send(mailMessage);
-            log.info("✅ Contact mail sent -> {}", adminEmail);
+            deliver(() -> mailSender.send(mailMessage), "contact mail -> " + adminEmail);
         } catch (Exception e) {
             log.error("❌ Contact mail FAILED", e);
-            throw new RuntimeException("Mail göndərilmədi");
         }
     }
 
@@ -99,8 +107,8 @@ public class EmailServiceImpl implements EmailService {
         String to = order.getUser().getEmail();
         String subject = "🧾 Order #" + order.getUserOrderNo() + " yaradıldı — ödənişi tamamla";
 
-        String payNowUrl = baseUrl + "/payment/start/" + order.getId();
-        String orderUrl = baseUrl + "/order/" + order.getId();
+        String payNowUrl = payOrderUrl(order);
+        String orderUrl = customerOrderUrl(order);
 
         Context ctx = new Context();
         ctx.setVariable("order", order);
@@ -118,7 +126,7 @@ public class EmailServiceImpl implements EmailService {
         String to = order.getUser().getEmail();
         String subject = "✅ Ödəniş qəbul olundu — Order #" + order.getUserOrderNo();
 
-        String orderUrl = baseUrl + "/order/" + order.getId();
+        String orderUrl = customerOrderUrl(order);
 
         Context ctx = new Context();
         ctx.setVariable("payment", payment);
@@ -134,8 +142,8 @@ public class EmailServiceImpl implements EmailService {
         String to = order.getUser().getEmail();
         String subject = "❌ Ödəniş alınmadı — Order #" + order.getUserOrderNo();
 
-        String retryUrl = baseUrl + "/payment/start/" + order.getId();
-        String orderUrl = baseUrl + "/order/" + order.getId();
+        String retryUrl = payOrderUrl(order);
+        String orderUrl = customerOrderUrl(order);
 
         Context ctx = new Context();
         ctx.setVariable("payment", payment);
@@ -173,7 +181,7 @@ public class EmailServiceImpl implements EmailService {
             template = "mail/order-completed";
         }
 
-        String orderUrl = baseUrl + "/order/" + order.getId();
+        String orderUrl = customerOrderUrl(order);
 
         Context ctx = new Context();
         ctx.setVariable("order", order);
@@ -190,7 +198,7 @@ public class EmailServiceImpl implements EmailService {
         Order order = payment.getOrder();
         String subject = "🟢 Yeni PAID order — #" + order.getUserOrderNo();
 
-        String dashboardUrl = baseUrl + "/dashboard/orders/" + order.getId();
+        String dashboardUrl = base() + "/dashboard/orders/" + order.getId();
 
         Context ctx = new Context();
         ctx.setVariable("payment", payment);
@@ -198,6 +206,38 @@ public class EmailServiceImpl implements EmailService {
         ctx.setVariable("dashboardUrl", dashboardUrl);
 
         sendHtml(adminEmail, subject, "mail/admin-new-paid-order", ctx);
+    }
+
+    @Override
+    public void sendEmailChangedNotice(String oldEmail, String newEmail) {
+        try {
+            SimpleMailMessage msg = new SimpleMailMessage();
+            msg.setTo(oldEmail);
+            msg.setFrom(fromName + " <" + fromEmail + ">");
+            msg.setSubject("CarBook - hesabınızın e-poçtu dəyişdirildi");
+            msg.setText("Salam!\n\nCarBook hesabınızın e-poçt ünvanı " + newEmail + " ünvanına dəyişdirildi.\n"
+                    + "Bunu siz etməmisinizsə, dərhal bizimlə əlaqə saxlayın.");
+            deliver(() -> mailSender.send(msg), "email-changed notice -> " + oldEmail);
+        } catch (Exception e) {
+            log.error("Email-changed notice FAILED -> {}", oldEmail, e);
+        }
+    }
+
+    /** app.base-url without trailing slashes, so links never contain "//". */
+    private String base() {
+        String b = (baseUrl == null) ? "" : baseUrl.trim();
+        while (b.endsWith("/")) b = b.substring(0, b.length() - 1);
+        return b;
+    }
+
+    /** Customer order page: OrderController -> /sifarislerim/{userOrderNo} (per-user number, not the DB id). */
+    private String customerOrderUrl(Order order) {
+        return base() + "/sifarislerim/" + order.getUserOrderNo();
+    }
+
+    /** Starts (or retries) the payment: PaymentController -> /odenis/baslat/{orderId} (DB id). */
+    private String payOrderUrl(Order order) {
+        return base() + "/odenis/baslat/" + order.getId();
     }
 
     private void sendHtml(String to, String subject, String templateName, Context ctx) {
@@ -216,11 +256,21 @@ public class EmailServiceImpl implements EmailService {
             helper.setSubject(subject);
             helper.setText(html, true);
 
-            mailSender.send(mime);
-
-            log.info("✅ HTML mail SENT. to={}, subject='{}', template={}", to, subject, templateName);
+            deliver(() -> mailSender.send(mime), "HTML mail '" + subject + "' -> " + to);
         } catch (Exception e) {
             log.error("❌ HTML mail FAILED. to={}, subject='{}', template={}", to, subject, templateName, e);
         }
+    }
+
+    /** Sends on the mail executor; failures are logged (the message was already prepared synchronously). */
+    private void deliver(Runnable send, String what) {
+        mailExecutor.execute(() -> {
+            try {
+                send.run();
+                log.info("✅ Mail SENT: {}", what);
+            } catch (Exception e) {
+                log.error("❌ Mail FAILED: {}", what, e);
+            }
+        });
     }
 }

@@ -13,6 +13,15 @@ import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.security.web.SecurityFilterChain;
+import org.springframework.http.MediaType;
+import org.springframework.security.web.savedrequest.HttpSessionRequestCache;
+import org.springframework.security.web.util.matcher.AndRequestMatcher;
+import org.springframework.security.web.util.matcher.MediaTypeRequestMatcher;
+
+import java.util.Map;
+import java.util.Set;
+import org.springframework.security.authentication.LockedException;
+import org.springframework.security.web.authentication.ExceptionMappingAuthenticationFailureHandler;
 
 @Configuration
 @RequiredArgsConstructor
@@ -50,7 +59,8 @@ public class SecurityConfig {
     public SecurityFilterChain filterChain(HttpSecurity http) throws Exception {
 
         http
-                .csrf(csrf -> csrf.disable())
+                // CSRF protection is ON (Spring Security default). Every POST form uses th:action, which adds
+                // the token automatically; logout is POST /cixis.
 
                 .authenticationProvider(authenticationProvider(passwordEncoder()))
 
@@ -124,10 +134,18 @@ public class SecurityConfig {
                         .loginProcessingUrl("/giris")
                         .usernameParameter("email")
                         .passwordParameter("password")
-                        .defaultSuccessUrl("/", true)
-                        .failureUrl("/giris?xeta=1")
+                        // false: after login go back to the page the user originally asked for
+                        // (e.g. an order link from an email); "/" only when there is no saved request.
+                        .defaultSuccessUrl("/", false)
+                        // locked (too many failed attempts) -> own message; everything else -> generic error
+                        .failureHandler(loginFailureHandler())
                         .permitAll()
                 )
+
+                // Post-login target: remember only real page navigations (GET + Accept: text/html).
+                // Otherwise a background request (e.g. an image with a missing URL -> GET /null, or a fetch)
+                // could become the page the user lands on after logging in.
+                .requestCache(cache -> cache.requestCache(htmlPageRequestCache()))
 
                 // 403 handling
                 .exceptionHandling(ex -> ex
@@ -142,5 +160,22 @@ public class SecurityConfig {
                 );
 
         return http.build();
+    }
+
+    private static ExceptionMappingAuthenticationFailureHandler loginFailureHandler() {
+        ExceptionMappingAuthenticationFailureHandler handler = new ExceptionMappingAuthenticationFailureHandler();
+        handler.setDefaultFailureUrl("/giris?xeta=1");
+        handler.setExceptionMappings(Map.of(LockedException.class.getName(), "/giris?kilid=1"));
+        return handler;
+    }
+
+    private static HttpSessionRequestCache htmlPageRequestCache() {
+        MediaTypeRequestMatcher htmlPage = new MediaTypeRequestMatcher(MediaType.TEXT_HTML);
+        htmlPage.setIgnoredMediaTypes(Set.of(MediaType.ALL));   // "*/*" alone (fetch, images) does not count
+        HttpSessionRequestCache requestCache = new HttpSessionRequestCache();
+        requestCache.setRequestMatcher(new AndRequestMatcher(
+                request -> "GET".equals(request.getMethod()),
+                htmlPage));
+        return requestCache;
     }
 }

@@ -61,7 +61,7 @@ public class PricingServiceImpl implements PricingService {
                     .filter(Objects::nonNull)
                     .toList();
 
-            List<OrderStatus> blocking = List.of(OrderStatus.PENDING, OrderStatus.APPROVED);
+            List<OrderStatus> blocking = OrderStatus.CAR_BLOCKING_STATUSES;
 
             List<Long> busyIds = orderRepository.findBusyCarIdsInRange(carIds, pickupDate, dropoffDate, blocking);
             Set<Long> busy = new HashSet<>(busyIds == null ? List.of() : busyIds);
@@ -71,28 +71,15 @@ public class PricingServiceImpl implements PricingService {
                     .toList();
         }
 
+        // Ratings for all listed cars in two grouped queries (previously six queries per car).
+        List<Long> listedIds = rows.stream().map(cp -> cp.getCar().getId()).toList();
         Map<Long, Long> countMap = new HashMap<>();
         Map<Long, Double> avgMap = new HashMap<>();
-
-        for (CarPricing cp : rows) {
-            Long carId = cp.getCar().getId();
-
-            long total = carReviewRepository.countByCar_IdAndIsActiveTrue(carId);
-            countMap.put(carId, total);
-
-            if (total == 0) {
-                avgMap.put(carId, 0.0);
-                continue;
-            }
-
-            long c1 = carReviewRepository.countByCar_IdAndRatingAndIsActiveTrue(carId, 1);
-            long c2 = carReviewRepository.countByCar_IdAndRatingAndIsActiveTrue(carId, 2);
-            long c3 = carReviewRepository.countByCar_IdAndRatingAndIsActiveTrue(carId, 3);
-            long c4 = carReviewRepository.countByCar_IdAndRatingAndIsActiveTrue(carId, 4);
-            long c5 = carReviewRepository.countByCar_IdAndRatingAndIsActiveTrue(carId, 5);
-
-            double avg = (1.0 * c1 + 2.0 * c2 + 3.0 * c3 + 4.0 * c4 + 5.0 * c5) / total;
-            avgMap.put(carId, avg);
+        for (var c : carReviewRepository.countActiveReviewsByCarIds(listedIds)) {
+            countMap.put(c.getCarId(), c.getReviewCount());
+        }
+        for (var a : carReviewRepository.findAverageRatingsByCarIds(listedIds)) {
+            avgMap.put(a.getCarId(), a.getAvgRating() == null ? 0.0 : a.getAvgRating());
         }
 
         return rows.stream().map(cp -> {

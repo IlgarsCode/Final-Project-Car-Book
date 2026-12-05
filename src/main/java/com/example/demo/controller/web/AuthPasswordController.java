@@ -5,7 +5,11 @@ import com.example.demo.dto.auth.ResetPasswordDto;
 import com.example.demo.dto.auth.VerifyOtpDto;
 import com.example.demo.services.PasswordResetService;
 import jakarta.validation.Valid;
+import com.example.demo.security.ClientIp;
+import com.example.demo.security.RateLimiter;
+import jakarta.servlet.http.HttpServletRequest;
 import lombok.RequiredArgsConstructor;
+import java.time.Duration;
 import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
 import org.springframework.validation.BindingResult;
@@ -17,6 +21,7 @@ import org.springframework.web.server.ResponseStatusException;
 public class AuthPasswordController {
 
     private final PasswordResetService passwordResetService;
+    private final RateLimiter rateLimiter;
 
     @GetMapping("/sifreni-unutdum")
     public String forgotPage(@RequestParam(value = "gonderildi", required = false) String gonderildi,
@@ -29,9 +34,16 @@ public class AuthPasswordController {
     @PostMapping("/sifreni-unutdum")
     public String forgot(@Valid @ModelAttribute("form") ForgotPasswordDto form,
                          BindingResult br,
-                         Model model) {
+                         Model model,
+                         HttpServletRequest request) {
 
         if (br.hasErrors()) return "auth/forgot-password";
+
+        // Per-email limits live in PasswordResetServiceImpl; this one caps a single client across many emails.
+        if (!rateLimiter.tryAcquire("password-reset:ip:" + ClientIp.of(request), 10, Duration.ofHours(1))) {
+            model.addAttribute("serverError", "Çox sayda sorğu göndərildi. Bir az sonra yenidən yoxlayın.");
+            return "auth/forgot-password";
+        }
 
         try {
             passwordResetService.requestOtp(form.getEmail());

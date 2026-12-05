@@ -16,4 +16,7 @@ public interface EmailService {
     void sendPaymentFailed(Payment payment);
     void sendOrderStatusChanged(Order order, OrderStatus oldSt);
     void notifyAdminNewPaidOrder(Payment payment);
+
+    /** Security notice to the previous address after the account email was changed. */
+    void sendEmailChangedNotice(String oldEmail, String newEmail);
 }

@@ -13,9 +13,11 @@ import org.springframework.stereotype.Service;
 public class CustomUserDetailsService implements UserDetailsService {
 
     private final UserRepository userRepository;
+    private final LoginAttemptService loginAttemptService;
 
     @Override
     public UserDetails loadUserByUsername(String email) {
+
 
         User user = userRepository.findByEmailIgnoreCase(email)
                 .orElseThrow(() -> new UsernameNotFoundException("User tapılmadı"));
@@ -33,6 +35,9 @@ public class CustomUserDetailsService implements UserDetailsService {
                 .withUsername(user.getEmail())
                 .password(user.getPasswordHash())
                 .authorities(authorities)
+                // Brute-force protection: a locked account is refused by DaoAuthenticationProvider *before*
+                // the password is checked (LockedException -> /giris?kilid=1), so guessing cannot continue.
+                .accountLocked(loginAttemptService.isBlocked(email, ClientIp.current()))
                 .build();
     }
 }

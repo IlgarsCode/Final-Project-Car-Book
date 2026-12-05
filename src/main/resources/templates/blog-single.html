@@ -56,7 +56,7 @@
 
     <section class="hero-wrap hero-wrap-2 js-fullheight"
              th:if="${banner != null}"
-             th:style="|background-image: url('${banner.photoUrl}');|"
+             th:style="|background-image: url('${#strings.isEmpty(banner.photoUrl) ? '/images/bg_1.jpg' : banner.photoUrl}');|"
              data-stellar-background-ratio="0.5">
         <div class="overlay"></div>
         <div class="container">
@@ -102,7 +102,7 @@
                     </div>
 
                     <!-- ŞƏKİL -->
-                    <p th:if="${blog.imageUrl != null}" class="mb-4">
+                    <p th:if="${!#strings.isEmpty(blog.imageUrl)}" class="mb-4">
                         <img th:src="${blog.imageUrl}" alt="" class="img-fluid blog-detail-image">
                     </p>
 

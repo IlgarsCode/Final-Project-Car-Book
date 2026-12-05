@@ -23,4 +23,8 @@ public class ProfileUpdateDto {
 
     @Size(max = 300)
     private String bio;
+
+    /** Required only when the email is changed. */
+    @Size(max = 64)
+    private String currentPassword;
 }

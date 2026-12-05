@@ -198,47 +198,8 @@ public class CarServiceImpl implements CarService {
             }
         }
 
-        var reviews = carReviewRepository
-                .findAllByCar_IdAndIsActiveTrueOrderByCreatedAtDesc(car.getId())
-                .stream()
-                .map(r -> {
-                    CarReviewDto rd = new CarReviewDto();
-                    rd.setId(r.getId());
-                    rd.setFullName(r.getFullName());
-                    rd.setMessage(r.getMessage());
-                    rd.setRating(r.getRating());
-                    rd.setPhotoUrl(r.getPhotoUrl());
-                    rd.setCreatedAt(r.getCreatedAt());
-                    return rd;
-                })
-                .toList();
-
-        dto.setReviews(reviews);
-
-        long total = carReviewRepository.countByCar_IdAndIsActiveTrue(car.getId());
-        CarReviewStatsDto stats = new CarReviewStatsDto();
-        stats.setTotal(total);
-
-        stats.setCount5(carReviewRepository.countByCar_IdAndRatingAndIsActiveTrue(car.getId(), 5));
-        stats.setCount4(carReviewRepository.countByCar_IdAndRatingAndIsActiveTrue(car.getId(), 4));
-        stats.setCount3(carReviewRepository.countByCar_IdAndRatingAndIsActiveTrue(car.getId(), 3));
-        stats.setCount2(carReviewRepository.countByCar_IdAndRatingAndIsActiveTrue(car.getId(), 2));
-        stats.setCount1(carReviewRepository.countByCar_IdAndRatingAndIsActiveTrue(car.getId(), 1));
-
-        if (total > 0) {
-            stats.setPercent5((int) Math.round(stats.getCount5() * 100.0 / total));
-            stats.setPercent4((int) Math.round(stats.getCount4() * 100.0 / total));
-            stats.setPercent3((int) Math.round(stats.getCount3() * 100.0 / total));
-            stats.setPercent2((int) Math.round(stats.getCount2() * 100.0 / total));
-            stats.setPercent1((int) Math.round(stats.getCount1() * 100.0 / total));
-        } else {
-            stats.setPercent5(0);
-            stats.setPercent4(0);
-            stats.setPercent3(0);
-            stats.setPercent2(0);
-            stats.setPercent1(0);
-        }
-
+        // Reviews themselves are paged by CarReviewService on the page; here only the distribution is needed.
+        CarReviewStatsDto stats = reviewStats(carReviewRepository.countActiveByRating(car.getId()));
         dto.setReviewStats(stats);
         return dto;
     }
@@ -372,6 +333,29 @@ public class CarServiceImpl implements CarService {
                 .map(String::trim)
                 .filter(x -> !x.isBlank())
                 .collect(Collectors.toList());
+    }
+
+    /** Builds the 1..5 star distribution from grouped counts (one query). */
+    static CarReviewStatsDto reviewStats(List<CarReviewRepository.RatingCountView> rows) {
+        long[] counts = new long[6];
+        long total = 0;
+        for (var row : rows) {
+            total += row.getCnt();
+            Integer r = row.getRating();
+            if (r != null && r >= 1 && r <= 5) counts[r] += row.getCnt();
+        }
+        CarReviewStatsDto stats = new CarReviewStatsDto();
+        stats.setTotal(total);
+        stats.setCount1(counts[1]); stats.setCount2(counts[2]); stats.setCount3(counts[3]);
+        stats.setCount4(counts[4]); stats.setCount5(counts[5]);
+        stats.setPercent1(percent(counts[1], total)); stats.setPercent2(percent(counts[2], total));
+        stats.setPercent3(percent(counts[3], total)); stats.setPercent4(percent(counts[4], total));
+        stats.setPercent5(percent(counts[5], total));
+        return stats;
+    }
+
+    private static int percent(long count, long total) {
+        return total > 0 ? (int) Math.round(count * 100.0 / total) : 0;
     }
 
     private static BigDecimal safe(BigDecimal v) {

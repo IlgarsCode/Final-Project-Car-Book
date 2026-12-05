@@ -14,7 +14,7 @@
     <!-- ===== HERO / BANNER (BANNER TABLE-DAN) ===== -->
     <section class="hero-wrap hero-wrap-2 js-fullheight"
              th:if="${banner != null}"
-             th:style="'background-image: url(' + ${banner.photoUrl} + ');'">
+             th:style="'background-image: url(' + ${#strings.isEmpty(banner.photoUrl) ? '/images/bg_1.jpg' : banner.photoUrl} + ');'">
 
         <div class="overlay"></div>
 
@@ -54,7 +54,7 @@
                 <!-- IMAGE (TEMPLATE-DƏKİ KİMİ ÖLÇÜ) -->
                 <div class="col-md-6 p-md-5 img img-2 d-flex align-items-stretch"
                      th:style="
-                        'background-image: url(' + ${about.imageUrl} + ');
+                        'background-image: url(' + ${#strings.isEmpty(about.imageUrl) ? '/images/about.jpg' : about.imageUrl} + ');
                          min-height: 600px;
                          background-size: cover;
                          background-position: center;
@@ -73,7 +73,7 @@
                             CarBook-a xoş gəlmisiniz
                         </h2>
 
-                        <p th:utext="${about.description}">
+                        <p th:utext="${@htmlSanitizer.basic(about.description)}">
                             Haqqımızda təsvir
                         </p>
 

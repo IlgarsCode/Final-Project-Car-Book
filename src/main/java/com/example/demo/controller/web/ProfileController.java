@@ -13,6 +13,8 @@ import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
 import org.springframework.validation.BindingResult;
 import org.springframework.web.bind.annotation.*;
+import org.springframework.web.server.ResponseStatusException;
+import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 import org.springframework.web.multipart.MultipartFile;
 
 @Controller
@@ -68,7 +70,15 @@ public class ProfileController {
             return "profile/index";
         }
 
-        profileService.updateProfile(currentEmail, form);
+        try {
+            profileService.updateProfile(currentEmail, form);
+        } catch (ResponseStatusException ex) {
+            // e.g. email already used / wrong current password: show it on the form instead of an error page
+            br.reject("profile.update", ex.getReason());
+            model.addAttribute("me", profileService.getMe(currentEmail));
+            model.addAttribute("pwdForm", new PasswordChangeDto());
+            return "profile/index";
+        }
 
         String newEmail = form.getEmail().trim().toLowerCase();
         if (!newEmail.equals(oldEmail)) {
@@ -84,8 +94,16 @@ public class ProfileController {
 
     @PostMapping("/avatar")
     public String updateAvatar(@RequestParam("avatar") MultipartFile avatar,
-                               Authentication auth) {
-        profileService.updateAvatar(auth.getName(), avatar);
+                               Authentication auth,
+                               RedirectAttributes redirectAttributes) {
+        try {
+            profileService.updateAvatar(auth.getName(), avatar);
+        } catch (IllegalArgumentException | ResponseStatusException ex) {
+            // wrong file type / too large / no file
+            String reason = (ex instanceof ResponseStatusException rse) ? rse.getReason() : ex.getMessage();
+            redirectAttributes.addFlashAttribute("avatarError", reason);
+            return "redirect:/profil";
+        }
         return "redirect:/profil?avatarOk=1";
     }
 
@@ -109,7 +127,20 @@ public class ProfileController {
             return "profile/index";
         }
 
-        profileService.changePassword(auth.getName(), pwdForm);
+        try {
+            profileService.changePassword(auth.getName(), pwdForm);
+        } catch (ResponseStatusException ex) {
+            br.reject("password.change", ex.getReason());
+            var me = profileService.getMe(auth.getName());
+            ProfileUpdateDto form = new ProfileUpdateDto();
+            form.setEmail(me.getEmail());
+            form.setFullName(me.getFullName());
+            form.setPhone(me.getPhone());
+            form.setBio(me.getBio());
+            model.addAttribute("me", me);
+            model.addAttribute("form", form);
+            return "profile/index";
+        }
         return "redirect:/profil?pwdOk=1";
     }
 }

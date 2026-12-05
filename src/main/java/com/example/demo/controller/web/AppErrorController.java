@@ -4,6 +4,7 @@ import jakarta.servlet.RequestDispatcher;
 import jakarta.servlet.http.HttpServletRequest;
 import org.springframework.boot.web.servlet.error.ErrorController;
 import org.springframework.stereotype.Controller;
+import org.springframework.ui.Model;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
 
@@ -16,7 +17,7 @@ public class AppErrorController implements ErrorController {
     }
 
     @RequestMapping("/error")
-    public String handleError(HttpServletRequest request) {
+    public String handleError(HttpServletRequest request, Model model) {
 
         Object statusObj = request.getAttribute(RequestDispatcher.ERROR_STATUS_CODE);
         int status = 500;
@@ -28,6 +29,12 @@ public class AppErrorController implements ErrorController {
         }
 
         if (status == 404) return "error/404";
+        if (status == 403) return "error/403";
+        // other client errors (400, 401, 405, 409, 413, 429, ...) are not server faults: show a 4xx page
+        if (status >= 400 && status < 500) {
+            model.addAttribute("status", status);
+            return "error/4xx";
+        }
         return "error/500";
     }
 }

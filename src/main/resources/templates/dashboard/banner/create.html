@@ -39,6 +39,8 @@
                     <div class="card-body">
 
                         <form th:action="@{/dashboard/banner/create}" th:object="${banner}" method="post" enctype="multipart/form-data">
+                            <div class="alert alert-danger" th:if="${#fields.hasGlobalErrors()}"
+                                 th:each="e : ${#fields.globalErrors()}" th:text="${e}"></div>
                             <div class="form-group">
                                 <label>Banner tipi</label>
                                 <select class="form-control" th:field="*{bannerType}" id="bannerType">

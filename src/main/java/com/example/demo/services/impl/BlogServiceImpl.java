@@ -8,7 +8,9 @@ import com.example.demo.repository.TagRepository;
 import com.example.demo.repository.UserRepository;
 import com.example.demo.services.BlogService;
 import com.example.demo.services.storage.FileStorageService;
+import com.example.demo.util.AfterCommit;
 import lombok.RequiredArgsConstructor;
+import org.springframework.transaction.annotation.Transactional;
 import org.springframework.data.domain.*;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
@@ -50,8 +52,10 @@ public class BlogServiceImpl implements BlogService {
         // ✅ sadə cache (səhifəlik)
         Map<Long, com.example.demo.model.User> userByIdCache = new HashMap<>();
         Map<String, com.example.demo.model.User> userByEmailCache = new HashMap<>();
+        Map<Long, Long> commentCounts = commentCounts(blogsPage.getContent());
+        preloadAuthors(blogsPage.getContent(), userByIdCache, userByEmailCache);
 
-        return blogsPage.map(b -> toListDto(b, userByIdCache, userByEmailCache));
+        return blogsPage.map(b -> toListDto(b, userByIdCache, userByEmailCache, commentCounts));
     }
 
     @Override
@@ -61,9 +65,11 @@ public class BlogServiceImpl implements BlogService {
         Map<Long, com.example.demo.model.User> userByIdCache = new HashMap<>();
         Map<String, com.example.demo.model.User> userByEmailCache = new HashMap<>();
 
-        return blogRepository.findRecentActiveBlogs(pageable)
-                .stream()
-                .map(b -> toListDto(b, userByIdCache, userByEmailCache))
+        List<Blog> recent = blogRepository.findRecentActiveBlogs(pageable);
+        Map<Long, Long> commentCounts = commentCounts(recent);
+        preloadAuthors(recent, userByIdCache, userByEmailCache);
+        return recent.stream()
+                .map(b -> toListDto(b, userByIdCache, userByEmailCache, commentCounts))
                 .toList();
     }
 
@@ -204,9 +210,11 @@ public class BlogServiceImpl implements BlogService {
 
         Map<Long, com.example.demo.model.User> userByIdCache = new HashMap<>();
         Map<String, com.example.demo.model.User> userByEmailCache = new HashMap<>();
+        Map<Long, Long> commentCounts = commentCounts(list);
+        preloadAuthors(list, userByIdCache, userByEmailCache);
 
         return list.stream()
-                .map(b -> toListDto(b, userByIdCache, userByEmailCache))
+                .map(b -> toListDto(b, userByIdCache, userByEmailCache, commentCounts))
                 .toList();
     }
 
@@ -217,8 +225,14 @@ public class BlogServiceImpl implements BlogService {
         Map<Long, com.example.demo.model.User> userByIdCache = new HashMap<>();
         Map<String, com.example.demo.model.User> userByEmailCache = new HashMap<>();
 
-        return blogRepository.findAllByAuthorOrderByCreatedAtDesc(authorEmail.trim(), pageable)
-                .map(b -> toListDto(b, userByIdCache, userByEmailCache));
+        // Look up by the stable user id: the stored author email is not updated when the user changes email.
+        var me = userRepository.findByEmailIgnoreCase(authorEmail.trim())
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.UNAUTHORIZED, "User tapılmadı"));
+
+        Page<Blog> mine = blogRepository.findAllByAuthorIdOrderByCreatedAtDesc(me.getId(), pageable);
+        Map<Long, Long> commentCounts = commentCounts(mine.getContent());
+        preloadAuthors(mine.getContent(), userByIdCache, userByEmailCache);
+        return mine.map(b -> toListDto(b, userByIdCache, userByEmailCache, commentCounts));
     }
 
     @Override
@@ -352,16 +366,19 @@ public class BlogServiceImpl implements BlogService {
     }
 
     @Override
+    @Transactional
     public void adminDeleteBlog(Long id) {
         var blog = blogRepository.findById(id)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Blog tapılmadı"));
 
         String img = blog.getImageUrl();
+        blogCommentRepository.deleteAllByBlogId(blog.getId());   // comments + replies reference the blog
         blogRepository.delete(blog);
-        fileStorageService.deleteIfExists(img);
+        AfterCommit.run(() -> fileStorageService.deleteIfExists(img));
     }
 
     @Override
+    @Transactional
     public void deleteMyBlog(String authorEmail, Long blogId) {
 
         Blog blog = blogRepository.findById(blogId)
@@ -375,14 +392,46 @@ public class BlogServiceImpl implements BlogService {
         }
 
         String img = blog.getImageUrl();
+        blogCommentRepository.deleteAllByBlogId(blog.getId());   // comments + replies reference the blog
         blogRepository.delete(blog);
-        fileStorageService.deleteIfExists(img);
+        AfterCommit.run(() -> fileStorageService.deleteIfExists(img));
+    }
+
+    /** Loads the authors of all listed blogs with one query per kind (id / legacy email) and caches misses too. */
+    private void preloadAuthors(List<Blog> blogs,
+                                Map<Long, com.example.demo.model.User> byId,
+                                Map<String, com.example.demo.model.User> byEmail) {
+        Set<Long> ids = new HashSet<>();
+        Set<String> emails = new HashSet<>();
+        for (Blog b : blogs) {
+            if (b.getAuthorId() != null) ids.add(b.getAuthorId());
+            else if (b.getAuthor() != null && !b.getAuthor().isBlank()) emails.add(b.getAuthor().trim().toLowerCase());
+        }
+        if (!ids.isEmpty()) {
+            userRepository.findAllById(ids).forEach(u -> byId.put(u.getId(), u));
+            ids.forEach(id -> byId.putIfAbsent(id, null));
+        }
+        if (!emails.isEmpty()) {
+            userRepository.findAllByEmailLowerIn(emails).forEach(u -> byEmail.put(u.getEmail().trim().toLowerCase(), u));
+            emails.forEach(e -> byEmail.putIfAbsent(e, null));
+        }
+    }
+
+    /** Active comment counts of the given blogs in one grouped query. */
+    private Map<Long, Long> commentCounts(List<Blog> blogs) {
+        if (blogs == null || blogs.isEmpty()) return Map.of();
+        Map<Long, Long> counts = new HashMap<>();
+        for (var row : blogCommentRepository.countActiveByBlogIds(blogs.stream().map(Blog::getId).toList())) {
+            counts.put(row.getBlogId(), row.getCnt());
+        }
+        return counts;
     }
 
     // ✅ AUTHOR NAME-li list dto
     private BlogListDto toListDto(Blog blog,
                                   Map<Long, com.example.demo.model.User> userByIdCache,
-                                  Map<String, com.example.demo.model.User> userByEmailCache) {
+                                  Map<String, com.example.demo.model.User> userByEmailCache,
+                                  Map<Long, Long> commentCounts) {
 
         BlogListDto dto = new BlogListDto();
         dto.setId(blog.getId());
@@ -391,22 +440,24 @@ public class BlogServiceImpl implements BlogService {
         dto.setImageUrl(blog.getImageUrl());
         dto.setAuthor(blog.getAuthor());
         dto.setCreatedAt(blog.getCreatedAt());
-        dto.setCommentCount(blogCommentRepository.countByBlog_IdAndIsActiveTrue(blog.getId()));
+        dto.setCommentCount(commentCounts.getOrDefault(blog.getId(), 0L));
 
         com.example.demo.model.User u = null;
 
         if (blog.getAuthorId() != null) {
-            u = userByIdCache.get(blog.getAuthorId());
-            if (u == null) {
+            if (userByIdCache.containsKey(blog.getAuthorId())) {
+                u = userByIdCache.get(blog.getAuthorId());
+            } else {
                 u = userRepository.findById(blog.getAuthorId()).orElse(null);
-                if (u != null) userByIdCache.put(blog.getAuthorId(), u);
+                userByIdCache.put(blog.getAuthorId(), u);
             }
         } else if (blog.getAuthor() != null && !blog.getAuthor().isBlank()) {
             String key = blog.getAuthor().trim().toLowerCase();
-            u = userByEmailCache.get(key);
-            if (u == null) {
+            if (userByEmailCache.containsKey(key)) {
+                u = userByEmailCache.get(key);
+            } else {
                 u = userRepository.findByEmailIgnoreCase(key).orElse(null);
-                if (u != null) userByEmailCache.put(key, u);
+                userByEmailCache.put(key, u);
             }
         }
 

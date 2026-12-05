@@ -93,8 +93,8 @@ public class CarController {
         model.addAttribute("reviews", reviewsPage.getContent());
         model.addAttribute("rpage", rpage);
 
-        model.addAttribute("reviewCount", carReviewService.countActiveByCarSlug(slug));
-        model.addAttribute("reviewStats", carReviewService.getStatsByCarSlug(slug));
+        model.addAttribute("reviewCount", car.getReviewStats().getTotal());
+        model.addAttribute("reviewStats", car.getReviewStats());
         model.addAttribute("reviewForm", new CarReviewCreateDto());
 
         return "car-single";
@@ -124,8 +124,8 @@ public class CarController {
             model.addAttribute("reviews", reviewsPage.getContent());
             model.addAttribute("rpage", rpage);
 
-            model.addAttribute("reviewCount", carReviewService.countActiveByCarSlug(slug));
-            model.addAttribute("reviewStats", carReviewService.getStatsByCarSlug(slug));
+            model.addAttribute("reviewCount", car.getReviewStats().getTotal());
+            model.addAttribute("reviewStats", car.getReviewStats());
             return "car-single";
         }
 

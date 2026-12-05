@@ -2,6 +2,8 @@ package com.example.demo.controller.web;
 
 import com.example.demo.dto.checkout.CheckoutCreateDto;
 import com.example.demo.dto.checkout.TripContext;
+import com.example.demo.exception.CarUnavailableException;
+import com.example.demo.model.Order;
 import com.example.demo.services.CartService;
 import com.example.demo.services.OrderService;
 import com.example.demo.services.LocationService;
@@ -69,7 +71,17 @@ public class CheckoutController {
             return "checkout";
         }
 
-        var order = orderService.checkout(user.getUsername(), checkoutForm);
+        Order order;
+        try {
+            order = orderService.checkout(user.getUsername(), checkoutForm);
+        } catch (CarUnavailableException ex) {
+            // Another customer booked one of the cars for an overlapping period; the transaction was rolled back.
+            br.reject("car.unavailable", ex.getReason());
+            model.addAttribute("cart", cart);
+            model.addAttribute("trip", session.getAttribute("TRIP_CTX"));
+            model.addAttribute("locations", locationService.getActiveLocations());
+            return "checkout";
+        }
         session.removeAttribute("TRIP_CTX");
 
         return "redirect:/odenis/baslat/" + order.getId();

@@ -299,8 +299,10 @@
             <div class="modal-body">Cari sessiyanı bitirmək üçün aşağıdan “Çıxış” seçin.</div>
             <div class="modal-footer">
                 <button class="btn btn-secondary" type="button" data-dismiss="modal">İmtina</button>
-                <!-- ✅ SƏNDƏ logoutUrl: /auth/logout -->
-                <a class="btn btn-primary" th:href="@{/auth/logout}">Çıxış</a>
+                <!-- Logout is POST /cixis (SecurityConfig); th:action adds the CSRF token -->
+                <form th:action="@{/cixis}" method="post" style="margin:0;">
+                    <button class="btn btn-primary" type="submit">Çıxış</button>
+                </form>
             </div>
         </div>
     </div>

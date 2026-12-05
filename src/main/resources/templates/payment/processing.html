@@ -42,22 +42,33 @@
       const paymentId = /*[[${payment.id}]]*/ 0;
       const box = document.getElementById('statusBox');
 
+      // Only PROCESSING keeps polling; every other status (SUCCEEDED, FAILED, CANCELED) is terminal.
+      let stopped = false;
+
       async function poll(){
-        const res = await fetch(`/odenis/api/${paymentId}`, {
-          headers: { 'Accept': 'application/json' }
-        });
-        const data = await res.json();
+        if (stopped) return;
+        try {
+          const res = await fetch(`/odenis/api/${paymentId}`, {
+            headers: { 'Accept': 'application/json' }
+          });
+          const data = await res.json();
 
-        if (!data || !data.status) return;
+          if (data && data.status) {
+            box.textContent = "Status: " + data.status;
 
-        box.textContent = "Status: " + data.status;
-
-        if (data.status !== 'PROCESSING'){
-          window.location.href = `/odenis/netice/${paymentId}`;
+            if (data.status !== 'PROCESSING'){
+              stopped = true;
+              window.location.href = `/odenis/netice/${paymentId}`;
+              return;
+            }
+          }
+        } catch (e) {
+          // network / parse error: try again on the next tick
         }
+        // Next request only after this one finished -> no overlapping polls.
+        setTimeout(poll, 800);
       }
 
-      setInterval(poll, 800);
       poll();
     })();
   </script>

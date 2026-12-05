@@ -1,5 +1,6 @@
 package com.example.demo.dto.profile;
 
+import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Size;
 import lombok.Getter;
@@ -13,7 +14,8 @@ public class PasswordChangeDto {
     private String oldPassword;
 
     @NotBlank
-    @Size(min = 6, max = 64)
+    @Pattern(regexp = "^(?=.*[A-Za-z])(?=.*\\d).{8,64}$",
+             message = "Şifrə ən azı 8 simvol olmalı, hərf və rəqəm içərməlidir")
     private String newPassword;
 
     @NotBlank

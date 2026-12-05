@@ -74,10 +74,13 @@
                                     <input type="file" name="avatar" accept="image/*" class="form-control form-control-sm" required>
                                     <button class="btn btn-primary btn-sm mt-2" type="submit">Avatarı yenilə</button>
                                 </form>
+                                <div class="text-danger small mt-2" th:if="${avatarError}" th:text="${avatarError}"></div>
                             </div>
 
                             <div class="col-md-9">
                                 <form th:action="@{/profil}" th:object="${form}" method="post">
+                                    <div class="alert alert-danger" th:if="${#fields.hasGlobalErrors()}"
+                                         th:each="e : ${#fields.globalErrors()}" th:text="${e}"></div>
 
                                     <div class="form-row">
                                         <div class="form-group col-md-6">
@@ -109,6 +112,12 @@
                                         </small>
                                     </div>
 
+                                    <div class="form-group">
+                                        <label>Cari şifrə <small class="text-muted">(yalnız e-poçtu dəyişəndə tələb olunur)</small></label>
+                                        <input type="password" class="form-control" th:field="*{currentPassword}" autocomplete="current-password">
+                                        <small class="text-danger" th:if="${#fields.hasErrors('currentPassword')}" th:errors="*{currentPassword}"></small>
+                                    </div>
+
                                     <button class="btn btn-primary" type="submit">Dəyişiklikləri yadda saxla</button>
                                 </form>
                             </div>
@@ -132,6 +141,8 @@
                         <div class="profile-divider"></div>
 
                         <form th:action="@{/profil/sifre}" th:object="${pwdForm}" method="post">
+                            <div class="alert alert-danger" th:if="${#fields.hasGlobalErrors()}"
+                                 th:each="e : ${#fields.globalErrors()}" th:text="${e}"></div>
 
                             <div class="form-group">
                                 <label>Köhnə şifrə</label>

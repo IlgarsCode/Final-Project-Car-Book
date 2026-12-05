@@ -3,6 +3,7 @@ package com.example.demo.controller.dashboard;
 import com.example.demo.dto.blog.BlogAdminUpdateDto;
 import com.example.demo.services.BlogService;
 import jakarta.validation.Valid;
+import com.example.demo.util.SafeRedirect;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
@@ -69,14 +70,14 @@ public class DashboardBlogController {
     public String activate(@PathVariable Long id,
                            @RequestParam(name = "back", required = false, defaultValue = "/dashboard/blogs") String back) {
         blogService.adminSetActive(id, true);
-        return "redirect:" + back;
+        return "redirect:" + SafeRedirect.localPathOr(back, "/dashboard/blogs");
     }
 
     @PostMapping("/{id}/deactivate")
     public String deactivate(@PathVariable Long id,
                              @RequestParam(name = "back", required = false, defaultValue = "/dashboard/blogs") String back) {
         blogService.adminSetActive(id, false);
-        return "redirect:" + back;
+        return "redirect:" + SafeRedirect.localPathOr(back, "/dashboard/blogs");
     }
 
     @PostMapping("/{id}/delete")

@@ -4,12 +4,16 @@ import com.example.demo.dto.checkout.CheckoutCreateDto;
 import com.example.demo.dto.enums.PricingRateType;
 import com.example.demo.model.*;
 import com.example.demo.repository.*;
+import com.example.demo.services.AvailabilityService;
 import com.example.demo.services.EmailService;
 import com.example.demo.services.OrderService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Isolation;
+import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
+import com.example.demo.util.AfterCommit;
 
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
@@ -29,8 +33,15 @@ public class OrderServiceImpl implements OrderService {
     private final LocationRepository locationRepository;
 
     private final EmailService emailService;
+    private final AvailabilityService availabilityService;
 
+    /**
+     * READ COMMITTED is required (not just the PostgreSQL default): the overlap query that runs after the
+     * car row locks are acquired must see orders committed by the transaction that held those locks before us.
+     * Under REPEATABLE READ the snapshot could predate that commit.
+     */
     @Override
+    @Transactional(isolation = Isolation.READ_COMMITTED)
     public Order checkout(String email, CheckoutCreateDto dto) {
 
         var user = userRepository.findByEmailIgnoreCase(email)
@@ -54,6 +65,13 @@ public class OrderServiceImpl implements OrderService {
         String dropoffName = locationRepository.findById(dto.getDropoffLocationId())
                 .map(Location::getName)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.BAD_REQUEST, "Drop-off location tapılmadı"));
+
+        // Lock every car in the cart (ascending id) and re-check overlapping active rentals while holding the locks.
+        // The locks stay held until this transaction commits, i.e. until the new order below is visible to others.
+        List<Long> carIds = cart.getItems().stream()
+                .map(ci -> ci.getCar().getId())
+                .toList();
+        availabilityService.lockCarsAndAssertAvailable(carIds, dto.getPickupDate(), dto.getDropoffDate(), null);
 
         long daysBetween = ChronoUnit.DAYS.between(dto.getPickupDate(), dto.getDropoffDate());
         int rentalDays = (int) Math.max(1, daysBetween);
@@ -132,7 +150,9 @@ public class OrderServiceImpl implements OrderService {
 
         Order saved = orderRepository.save(order);
 
-        emailService.sendOrderCreatedPending(saved);
+        // Send only after a successful commit: no email for rolled-back orders, and SMTP latency
+        // does not extend the time the car locks are held.
+        AfterCommit.run(() -> emailService.sendOrderCreatedPending(saved));
 
         return saved;
     }

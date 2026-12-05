@@ -479,29 +479,31 @@
                 return { ok:true };
             }
 
+            let verified = false;
+
             form.addEventListener('submit', async function(e){
+                if (verified) return;
+                // Stop the native submit synchronously: calling preventDefault() after an await has no effect.
+                // The form is submitted programmatically below, only after every check has passed.
+                e.preventDefault();
                 msg.style.display = 'none';
 
                 const p = pickup.value;
                 const d = dropoff.value;
 
                 if (!pickupIdInput.value){
-                    e.preventDefault();
                     show('alert-warning', 'Götürmə məntəqəsini seç.');
                     return;
                 }
                 if (!dropoffIdInput.value){
-                    e.preventDefault();
                     show('alert-warning', 'Təhvil məntəqəsini seç.');
                     return;
                 }
                 if (!p || !d){
-                    e.preventDefault();
                     show('alert-warning', 'Götürmə və təhvil tarixlərini seç.');
                     return;
                 }
                 if (d < p){
-                    e.preventDefault();
                     show('alert-warning', 'Təhvil tarixi götürmə tarixindən əvvəl ola bilməz.');
                     return;
                 }
@@ -509,20 +511,25 @@
                 btn.disabled = true;
                 btn.textContent = 'Yoxlanılır...';
 
+                let result;
                 try{
-                    const result = await checkAllCarsAvailable(p, d);
-                    if (!result.ok){
-                        e.preventDefault();
-                        show('alert-danger', result.message || 'Seçilən tarixdə uyğun deyil.');
-                        return;
-                    }
+                    result = await checkAllCarsAvailable(p, d);
                 } catch(err){
-                    e.preventDefault();
-                    show('alert-danger', 'Serverə qoşulmaq olmadı.');
-                } finally{
+                    result = { ok:false, message: 'Serverə qoşulmaq olmadı.' };
+                }
+
+                if (!result.ok){
+                    show('alert-danger', result.message || 'Seçilən tarixdə uyğun deyil.');
                     btn.disabled = false;
                     btn.textContent = 'Sifarişi təsdiqlə';
+                    return;
                 }
+
+                // All checks passed: native submit (does not fire the submit event again).
+                // The button stays disabled to prevent a double submit. The server re-checks availability.
+                verified = true;
+                btn.textContent = 'Göndərilir...';
+                HTMLFormElement.prototype.submit.call(form);
             });
 
         })();

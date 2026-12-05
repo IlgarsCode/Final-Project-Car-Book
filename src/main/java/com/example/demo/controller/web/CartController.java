@@ -5,6 +5,7 @@ import com.example.demo.dto.enums.PricingRateType;
 import com.example.demo.repository.LocationRepository;
 import com.example.demo.services.CartService;
 import jakarta.servlet.http.HttpSession;
+import com.example.demo.util.SafeRedirect;
 import lombok.RequiredArgsConstructor;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.security.core.userdetails.UserDetails;
@@ -79,7 +80,7 @@ public class CartController {
 
         session.setAttribute("TRIP_CTX", ctx);
 
-        return "redirect:" + (referer != null ? referer : "/sebet");
+        return "redirect:" + SafeRedirect.pathOfReferer(referer, "/sebet");
     }
 
     @PostMapping("/sil/{itemId}")

@@ -10,6 +10,8 @@ import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
 import org.springframework.validation.BindingResult;
 import org.springframework.web.bind.annotation.*;
+import org.springframework.web.servlet.mvc.support.RedirectAttributes;
+import org.springframework.web.server.ResponseStatusException;
 import org.springframework.web.multipart.MultipartFile;
 
 @Controller
@@ -119,8 +121,12 @@ public class DashboardCarController {
         return "redirect:/dashboard/cars";
     }
     @PostMapping("/hard-delete/{id}")
-    public String hardDelete(@PathVariable Long id) {
-        carAdminService.hardDelete(id);
+    public String hardDelete(@PathVariable Long id, RedirectAttributes redirectAttributes) {
+        try {
+            carAdminService.hardDelete(id);
+        } catch (ResponseStatusException ex) {   // e.g. still referenced by orders / has a successful payment
+            redirectAttributes.addFlashAttribute("deleteError", ex.getReason());
+        }
         return "redirect:/dashboard/cars";
     }
 }

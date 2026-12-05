@@ -14,9 +14,7 @@ public interface CarReviewService {
 
     List<CarReviewDto> getActiveReviewsByCarSlug(String carSlug);
 
-    long countActiveByCarSlug(String carSlug);
 
-    CarReviewStatsDto getStatsByCarSlug(String carSlug);
 
     Page<CarReviewDto> getActiveReviewsByCarSlug(String carSlug, int page, int size);
 }
