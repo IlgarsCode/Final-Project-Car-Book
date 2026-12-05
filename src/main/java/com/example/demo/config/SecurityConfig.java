@@ -60,7 +60,8 @@ public class SecurityConfig {
 
         http
                 // CSRF protection is ON (Spring Security default). Every POST form uses th:action, which adds
-                // the token automatically; logout is POST /cixis.
+                // the token automatically; logout is POST /cixis. CsrfTokenAdvice creates the token before a page
+                // is rendered, so that large pages can still store it in a new session.
 
                 .authenticationProvider(authenticationProvider(passwordEncoder()))
 
