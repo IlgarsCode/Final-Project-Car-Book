@@ -5,13 +5,14 @@ import jakarta.servlet.http.HttpServletRequest;
 import org.springframework.boot.web.servlet.error.ErrorController;
 import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
-import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
 
 @Controller
 public class AppErrorController implements ErrorController {
 
-    @GetMapping("/error/403-view")
+    // Target of CustomAccessDeniedHandler's forward. A forward keeps the method of the rejected request
+    // (e.g. a POST with a wrong CSRF token), so this must answer every method, not only GET.
+    @RequestMapping("/error/403-view")
     public String forbidden() {
         return "error/403";
     }

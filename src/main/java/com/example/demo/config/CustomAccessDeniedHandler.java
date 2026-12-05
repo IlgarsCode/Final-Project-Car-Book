@@ -19,8 +19,7 @@ public class CustomAccessDeniedHandler implements AccessDeniedHandler {
 
         response.setStatus(HttpServletResponse.SC_FORBIDDEN);
 
-        request.getRequestDispatcher("/WEB-INF/").toString();
-
+        // The forward keeps the original HTTP method; AppErrorController maps /error/403-view for all methods.
         request.getRequestDispatcher("/error/403-view").forward(request, response);
     }
 }
