@@ -584,6 +584,11 @@
                             </div>
                         </div>
 
+                        <!-- Reviews -->
+                        <div class="tab-pane fade" id="pane-reviews" role="tabpanel">
+                            <div class="card-head"><h4>Rəylər</h4></div>
+                            <div class="card-body">
+
                         <div class="review-form-card" sec:authorize="isAuthenticated()">
                             <h5>Rəy yaz</h5>
 
@@ -787,6 +792,14 @@
                 try {
                     const url = `/api/availability/car/${carId}?pickupDate=${encodeURIComponent(pickup)}&dropoffDate=${encodeURIComponent(dropoff)}`;
                     const res = await fetch(url, { headers: { 'Accept': 'application/json' } });
+
+                    // The availability API requires a signed-in user. A guest is redirected to the
+                    // login page (HTML), which must not be reported as "İcarədədir".
+                    const contentType = res.headers.get('content-type') || '';
+                    if (res.redirected || !contentType.includes('application/json')) {
+                        showMsg('alert-warning', 'Uyğunluğu yoxlamaq üçün hesabınıza daxil olun.');
+                        return;
+                    }
 
                     const data = await res.json().catch(() => null);
 
