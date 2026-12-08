@@ -27,4 +27,9 @@ public class CarListDto {
 
     private Boolean hasDiscount;
     private BigDecimal discountPercent;
+
+    /** Lists show the daily price; a car without one shows "price on request" instead of "₼0". */
+    public boolean isDailyPriced() {
+        return dailyRate != null && dailyRate.signum() > 0;
+    }
 }

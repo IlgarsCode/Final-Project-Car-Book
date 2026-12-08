@@ -51,7 +51,35 @@ public class CarDetailDto {
     private BigDecimal displayPrice;
     private String displayUnit;
     private String selectedRate;
+    private String selectedRateLabel;
 
     private List<CarReviewDto> reviews;
     private CarReviewStatsDto reviewStats;
+
+    // A car without a pricing row (or a rate left at 0) has no price for that rate: the page must not show "₼0".
+
+    public boolean isHourlyPriced() {
+        return positive(hourlyRate);
+    }
+
+    public boolean isDailyPriced() {
+        return positive(dailyRate);
+    }
+
+    public boolean isLeasingPriced() {
+        return positive(monthlyLeasingRate);
+    }
+
+    public boolean isAnyRatePriced() {
+        return isHourlyPriced() || isDailyPriced() || isLeasingPriced();
+    }
+
+    /** The selected rate has a price, so the car can be booked with it. */
+    public boolean isBookable() {
+        return positive(displayPrice);
+    }
+
+    private static boolean positive(BigDecimal v) {
+        return v != null && v.signum() > 0;
+    }
 }

@@ -27,6 +27,13 @@
     <link rel="stylesheet" th:href="@{/css/flaticon.css}">
     <link rel="stylesheet" th:href="@{/css/icomoon.css}">
     <link rel="stylesheet" th:href="@{/css/style.css}">
+
+    <style>
+        /* Flash message (e.g. "added to cart"): fixed at the bottom, so it is seen on long pages and on phones too. */
+        .cb-flash{ position:fixed; left:16px; right:16px; bottom:16px; z-index:2000; max-width:560px; margin:0 auto; }
+        .cb-flash .alert{ border-radius:12px; box-shadow:0 12px 30px rgba(0,0,0,.18); font-size:15px; margin-bottom:8px; }
+        .cb-flash .alert-link{ white-space:nowrap; }
+    </style>
 </head>
 
 <body>
@@ -121,6 +128,19 @@
     </div>
 </nav>
 <!-- END nav -->
+
+<div class="cb-flash" th:if="${flashSuccess != null or flashError != null}" role="status" aria-live="polite">
+    <div class="alert alert-success alert-dismissible" th:if="${flashSuccess != null}">
+        <span th:text="${flashSuccess}">Avtomobil səbətə əlavə olundu.</span>
+        <a th:href="@{/sebet}" class="alert-link ml-1">Səbətə keç</a>
+        <button type="button" class="close" data-dismiss="alert" aria-label="Bağla"><span aria-hidden="true">&times;</span></button>
+    </div>
+    <div class="alert alert-danger alert-dismissible" th:if="${flashError != null}">
+        <span th:text="${flashError}">Xəta baş verdi.</span>
+        <a th:href="@{/elaqe}" class="alert-link ml-1">Bizimlə əlaqə</a>
+        <button type="button" class="close" data-dismiss="alert" aria-label="Bağla"><span aria-hidden="true">&times;</span></button>
+    </div>
+</div>
 
 <div layout:fragment="content"></div>
 

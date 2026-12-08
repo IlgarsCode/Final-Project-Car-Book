@@ -28,6 +28,9 @@ public class CartServiceImpl implements CartService {
     private final CarRepository carRepository;
     private final CarPricingRepository carPricingRepository;
 
+    private static final String NO_PRICE =
+            "Bu avtomobil üçün seçilən tarifin qiyməti hələ təyin olunmayıb. Bron üçün bizimlə əlaqə saxlayın.";
+
     @Override
     @Transactional
     public Cart getOrCreateCartForUser(String email) {
@@ -53,7 +56,7 @@ public class CartServiceImpl implements CartService {
     @Override
     @org.springframework.transaction.annotation.Transactional(
             isolation = org.springframework.transaction.annotation.Isolation.READ_COMMITTED)
-    public void addToCart(String email, Long carId, PricingRateType rateType, Integer unitCount) {
+    public CartItem addToCart(String email, Long carId, PricingRateType rateType, Integer unitCount) {
 
         if (carId == null) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "carId boş ola bilməz");
@@ -68,21 +71,26 @@ public class CartServiceImpl implements CartService {
         // both miss the existing item below and both insert it -> unique (cart, car, rate_type) violation.
         cartRepository.findByIdForUpdate(cart.getId());
 
+        // The reasons below are shown to the customer (CartController turns them into a page message).
         var car = carRepository.findById(carId)
-                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Car tapılmadı"));
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Avtomobil tapılmadı."));
 
         if (Boolean.FALSE.equals(car.getIsActive())) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Car aktiv deyil");
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Bu avtomobil hazırda bron üçün əlçatan deyil.");
         }
 
         var pricing = carPricingRepository.findActiveByCarId(carId)
-                .orElseThrow(() -> new ResponseStatusException(HttpStatus.BAD_REQUEST, "Bu car üçün pricing tapılmadı"));
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.BAD_REQUEST, NO_PRICE));
 
         BigDecimal baseUnitPrice = switch (rateType) {
             case HOURLY -> nz(pricing.getHourlyRate());
             case LEASING -> nz(pricing.getMonthlyLeasingRate());
             default -> nz(pricing.getDailyRate());
         };
+        // A rate left at 0 has no price yet: booking it would put a free (₼0) item into the cart.
+        if (baseUnitPrice.signum() <= 0) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, NO_PRICE);
+        }
 
         BigDecimal effectiveUnitPrice = switch (rateType) {
             case HOURLY -> nz(pricing.getEffectiveHourlyRate());
@@ -110,8 +118,9 @@ public class CartServiceImpl implements CartService {
 
         var existingOpt = cartItemRepository.findByCart_IdAndCar_IdAndRateType(cart.getId(), carId, rateType);
 
+        CartItem item;
         if (existingOpt.isPresent()) {
-            CartItem item = existingOpt.get();
+            item = existingOpt.get();
 
             int q = item.getQuantity() == null ? 1 : item.getQuantity();
             item.setQuantity(q + 1);
@@ -125,9 +134,9 @@ public class CartServiceImpl implements CartService {
             item.setDiscountPercentSnapshot(discountPercentSnapshot);
             item.setFuelSurchargePerHourSnapshot(surcharge);
 
-            cartItemRepository.save(item);
+            item = cartItemRepository.save(item);
         } else {
-            CartItem item = new CartItem();
+            item = new CartItem();
             item.setCart(cart);
             item.setCar(car);
             item.setRateType(rateType);
@@ -142,11 +151,12 @@ public class CartServiceImpl implements CartService {
             item.setQuantity(1);
             item.setAddedAt(LocalDateTime.now());
 
-            cartItemRepository.save(item);
+            item = cartItemRepository.save(item);
         }
 
         cart.setUpdatedAt(LocalDateTime.now());
         cartRepository.save(cart);
+        return item;
     }
 
     @Override

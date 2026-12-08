@@ -266,15 +266,17 @@
                                            th:errors="*{dropoffLocationId}"></small>
                                 </div>
 
+                                <!-- th:field would print the dates in the az_AZ short format (dd.MM.yy), which a date input
+                                     cannot show; the value must be ISO (yyyy-MM-dd) to prefill the dates kept in the cart. -->
                                 <div class="form-group">
                                     <label>Götürmə tarixi</label>
-                                    <input id="pickupDate" type="date" class="form-control" th:field="*{pickupDate}">
+                                    <input id="pickupDate" type="date" class="form-control" name="pickupDate" th:value="*{pickupDate}">
                                     <small class="text-danger" th:if="${#fields.hasErrors('pickupDate')}" th:errors="*{pickupDate}"></small>
                                 </div>
 
                                 <div class="form-group">
                                     <label>Təhvil tarixi</label>
-                                    <input id="dropoffDate" type="date" class="form-control" th:field="*{dropoffDate}">
+                                    <input id="dropoffDate" type="date" class="form-control" name="dropoffDate" th:value="*{dropoffDate}">
                                     <small class="text-danger" th:if="${#fields.hasErrors('dropoffDate')}" th:errors="*{dropoffDate}"></small>
                                 </div>
 
@@ -314,7 +316,7 @@
                                 <div>
                                     <div class="font-weight-bold" th:text="${it.car != null ? it.car.title : 'Avtomobil'}">Avtomobil</div>
                                     <small class="text-muted">
-                                        <span th:text="${it.rateType}">DAILY</span>
+                                        <span th:text="${it.rateType != null ? it.rateType.label : ''}">Günlük</span>
                                         —
                                         <span th:if="${it.baseUnitPriceSnapshot != null and it.unitPriceSnapshot != null and it.baseUnitPriceSnapshot.compareTo(it.unitPriceSnapshot) > 0}">
                                             <del>₼<span th:text="${it.baseUnitPriceSnapshot}">0</span></del>&nbsp;
@@ -328,13 +330,11 @@
                                         × miqdar: <span th:text="${it.quantity}">1</span>
                                     </small>
                                 </div>
-                                <div class="text-right">
-                                    <small class="text-muted">snapshot</small>
-                                </div>
                             </div>
 
                             <p class="mt-3 text-muted">
-                                Yekun məbləğ sifariş zamanı tarixlərə görə (saat/gün/ay) hesablanacaq və OrderItem-a yazılacaq.
+                                Yekun məbləğ seçdiyiniz tarixlərə və tarifə (saatlıq, günlük və ya aylıq) görə hesablanır
+                                və ödənişdən əvvəl sizə göstərilir.
                             </p>
                         </div>
                     </div>

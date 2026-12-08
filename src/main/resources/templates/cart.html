@@ -91,7 +91,7 @@
                                 </td>
 
                                 <td>
-                                    <span class="badge badge-info" th:text="${it.rateType}">DAILY</span>
+                                    <span class="badge badge-info" th:text="${it.rateType != null ? it.rateType.label : ''}">Günlük</span>
                                 </td>
 
                                 <td style="line-height:1.3;">

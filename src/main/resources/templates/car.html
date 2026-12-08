@@ -233,14 +233,18 @@
                                     Model
                                 </span>
 
-                                <span style="display:flex; align-items:baseline; gap:8px; flex-wrap:wrap; justify-content:flex-end;">
+                                <span th:unless="${car.dailyPriced}" class="price-on-request"
+                                      style="color:#4f86f7; font-weight:600;">Qiymət sorğu ilə</span>
+
+                                <span th:if="${car.dailyPriced}"
+                                      style="display:flex; align-items:baseline; gap:8px; flex-wrap:wrap; justify-content:flex-end;">
                                     <span th:if="${car.baseDailyRate != null and car.dailyRate != null and car.baseDailyRate.compareTo(car.dailyRate) > 0}"
                                           style="color:#6c757d;">
                                         <del>₼<span th:text="${car.baseDailyRate}">0</span></del>
                                     </span>
 
                                     <span style="color:#4f86f7; font-weight:600;">
-                                        ₼<span th:text="${car.dailyRate != null ? car.dailyRate : 0}">0</span>
+                                        ₼<span th:text="${car.dailyRate}">0</span>
                                     </span>
 
                                     <span style="color:#000; font-weight:400;">/gün</span>
@@ -254,7 +258,7 @@
 
                             <div class="d-flex align-items-center" style="gap:10px;">
 
-                                <form th:action="@{/sebet/elave-et}" method="post" style="margin:0;">
+                                <form th:if="${car.dailyPriced}" th:action="@{/sebet/elave-et}" method="post" style="margin:0;">
                                     <input type="hidden" th:if="${_csrf != null}" th:name="${_csrf.parameterName}" th:value="${_csrf.token}"/>
 
                                     <input type="hidden" name="carId" th:value="${car.id}">

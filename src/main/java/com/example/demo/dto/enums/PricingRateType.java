@@ -1,7 +1,27 @@
 package com.example.demo.dto.enums;
 
 public enum PricingRateType {
-    HOURLY, DAILY, LEASING;
+    HOURLY("Saatlıq", "/saat"),
+    DAILY("Günlük", "/gün"),
+    LEASING("Lizinq", "/ay");
+
+    /** Name of the rate as customers read it. */
+    private final String label;
+    /** Price unit shown after an amount, e.g. "₼90 /gün". */
+    private final String unit;
+
+    PricingRateType(String label, String unit) {
+        this.label = label;
+        this.unit = unit;
+    }
+
+    public String getLabel() {
+        return label;
+    }
+
+    public String getUnit() {
+        return unit;
+    }
 
     public static PricingRateType fromParam(String rate) {
         if (rate == null || rate.isBlank()) return DAILY;
