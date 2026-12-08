@@ -182,20 +182,13 @@ public class CarServiceImpl implements CarService {
         dto.setDiscountPercent(discPercent);
 
         dto.setSelectedRate(rateType.name());
+        dto.setSelectedRateLabel(rateType.getLabel());
+        dto.setDisplayUnit(rateType.getUnit());
 
         switch (rateType) {
-            case HOURLY -> {
-                dto.setDisplayPrice(hourly);
-                dto.setDisplayUnit("/per hour");
-            }
-            case LEASING -> {
-                dto.setDisplayPrice(leasing);
-                dto.setDisplayUnit("/per month");
-            }
-            default -> {
-                dto.setDisplayPrice(daily);
-                dto.setDisplayUnit("/per day");
-            }
+            case HOURLY -> dto.setDisplayPrice(hourly);
+            case LEASING -> dto.setDisplayPrice(leasing);
+            default -> dto.setDisplayPrice(daily);
         }
 
         // Reviews themselves are paged by CarReviewService on the page; here only the distribution is needed.

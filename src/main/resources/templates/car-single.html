@@ -60,6 +60,18 @@
           font-weight:900;
         }
 
+        .ftco-car-details .car-details .text p.price-on-request{
+          color:#1089ff !important;
+          font-weight:800;
+          font-size:20px;
+        }
+        .car-wrap .price-on-request{
+          color:#1089ff;
+          font-weight:600;
+          font-size:14px;
+          margin-bottom:0;
+        }
+
         /* Təsvir mətnin (desc-text) daha tünd */
         .ftco-car-details .desc-text{
           color:#111 !important;
@@ -128,15 +140,19 @@
                             <span class="subheading" th:text="${car.brand}">Brend</span>
                             <h2 th:text="${car.title}">Başlıq</h2>
 
-                            <!-- ✅ $ -> ₼ -->
-                            <p class="price mt-2">
-                                <span>₼</span><span th:text="${car.displayPrice != null ? car.displayPrice : 0}">0</span>
+                            <!-- A rate without a price (e.g. no pricing row yet) is never shown as "₼0". -->
+                            <p class="price mt-2" th:if="${car.bookable}">
+                                <span>₼</span><span th:text="${car.displayPrice}">0</span>
                                 <span th:text="${car.displayUnit != null ? car.displayUnit : '/gün'}">/gün</span>
                             </p>
+                            <p class="price-on-request mt-2" th:unless="${car.bookable}"
+                               th:text="${car.anyRatePriced ? 'Bu tarif üçün qiymət yoxdur' : 'Qiymət sorğu ilə'}">
+                                Qiymət sorğu ilə
+                            </p>
 
-                            <div class="mt-2">
+                            <div class="mt-2" th:if="${car.bookable}">
                                 <span class="badge badge-info"
-                                      th:text="${car.selectedRate != null ? car.selectedRate : 'DAILY'}">DAILY</span>
+                                      th:text="${car.selectedRateLabel != null ? car.selectedRateLabel : 'Günlük'}">Günlük</span>
 
                                 <span class="badge badge-success ml-2"
                                       th:if="${car.hasDiscount != null and car.hasDiscount and car.discountPercent != null and car.discountPercent.doubleValue() > 0}"
@@ -149,8 +165,10 @@
                                 </span>
                             </div>
 
-                            <div class="d-flex justify-content-center mt-3" style="gap:10px; flex-wrap:wrap;">
+                            <div class="d-flex justify-content-center mt-3" style="gap:10px; flex-wrap:wrap;"
+                                 th:if="${car.anyRatePriced}">
                                 <a class="btn btn-outline-primary btn-sm"
+                                   th:if="${car.hourlyPriced}"
                                    th:href="@{'/avtomobiller/' + ${car.slug}(
                                         rate='HOURLY',
                                         pickupLoc=${trip != null ? trip.pickupLoc : null},
@@ -160,6 +178,7 @@
                                    )}">Saatlıq</a>
 
                                 <a class="btn btn-outline-primary btn-sm"
+                                   th:if="${car.dailyPriced}"
                                    th:href="@{'/avtomobiller/' + ${car.slug}(
                                         rate='DAILY',
                                         pickupLoc=${trip != null ? trip.pickupLoc : null},
@@ -169,6 +188,7 @@
                                    )}">Günlük</a>
 
                                 <a class="btn btn-outline-primary btn-sm"
+                                   th:if="${car.leasingPriced}"
                                    th:href="@{'/avtomobiller/' + ${car.slug}(
                                         rate='LEASING',
                                         pickupLoc=${trip != null ? trip.pickupLoc : null},
@@ -208,8 +228,19 @@
 
                         </div>
 
+                        <div class="text-center mt-4" th:unless="${car.bookable}">
+                            <p class="mb-0 text-muted" th:if="${car.anyRatePriced}">
+                                Bu tarif üçün qiymət yoxdur. Yuxarıdan başqa tarif seçin və ya bizimlə əlaqə saxlayın.
+                            </p>
+                            <p class="mb-0 text-muted" th:unless="${car.anyRatePriced}">
+                                Bu avtomobilin qiyməti sorğu ilə bildirilir. Bron üçün bizimlə əlaqə saxlayın.
+                            </p>
+                        </div>
+
                         <div class="d-flex justify-content-center mt-4" style="gap:10px; flex-wrap:wrap;">
-                            <form th:action="@{/sebet/elave-et}" method="post">
+                            <a th:unless="${car.bookable}" th:href="@{/elaqe}" class="btn btn-primary py-2 px-4">Bizimlə əlaqə</a>
+
+                            <form id="bookNowForm" th:if="${car.bookable}" th:action="@{/sebet/elave-et}" method="post">
                                 <input type="hidden" th:if="${_csrf != null}" th:name="${_csrf.parameterName}" th:value="${_csrf.token}"/>
 
                                 <input type="hidden" name="carId" th:value="${car.id}">
@@ -699,14 +730,14 @@
                             <div class="d-flex mb-3">
                                 <span class="cat" th:text="${rc.brand}">Brend</span>
 
-                                <!-- ✅ $ -> ₼ -->
-                                <p class="price ml-auto">
-                                    ₼<span th:text="${rc.dailyRate != null ? rc.dailyRate : 0}">0</span> <span>/gün</span>
+                                <p class="price ml-auto" th:if="${rc.dailyPriced}">
+                                    ₼<span th:text="${rc.dailyRate}">0</span> <span>/gün</span>
                                 </p>
+                                <p class="price-on-request ml-auto" th:unless="${rc.dailyPriced}">Qiymət sorğu ilə</p>
                             </div>
 
                             <div class="d-flex mb-0 d-block" style="gap:10px; flex-wrap:wrap;">
-                                <form th:action="@{/sebet/elave-et}" method="post" class="mr-1">
+                                <form th:if="${rc.dailyPriced}" th:action="@{/sebet/elave-et}" method="post" class="mr-1">
                                     <input type="hidden" th:if="${_csrf != null}" th:name="${_csrf.parameterName}" th:value="${_csrf.token}"/>
 
                                     <input type="hidden" name="carId" th:value="${rc.id}">
@@ -749,6 +780,17 @@
             const msgEl = document.getElementById('avMsg');
 
             if (!pickupEl || !dropoffEl || !btnEl || !msgEl) { return; }
+
+            // Dates chosen here are sent with "İndi bron et", so the cart and the checkout page already have them.
+            const bookForm = document.getElementById('bookNowForm');
+            if (bookForm) {
+                bookForm.addEventListener('submit', function(){
+                    const p = pickupEl.value, d = dropoffEl.value;
+                    if (!p || !d || d < p) return;   // incomplete dates are chosen on the checkout page instead
+                    bookForm.querySelector('input[name="pickupDate"]').value = p;
+                    bookForm.querySelector('input[name="dropoffDate"]').value = d;
+                });
+            }
 
             function todayISO(){
                 const d = new Date();
